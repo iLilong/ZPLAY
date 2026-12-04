@@ -1,0 +1,93 @@
+name: Build ZPLAY Windows x64
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-zplay.yml'
+      - 'zplay-source.patch'
+      - 'payload/**'
+      - 'payload.sha256'
+permissions:
+  contents: read
+concurrency:
+  group: zplay-windows-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      image: ghcr.io/btbn/ffmpeg-builds/win64-gpl:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned GPL engine and apply ZPLAY source changes
+        shell: bash
+        run: |
+          git clone --no-checkout --depth 1 --branch v0.42.0 https://github.com/mpv-player/mpv.git source
+          git -C source checkout --detach b0841e8c4d156b8403dc1876c4cbd9011eb583f3
+          test "$(git -C source rev-parse HEAD)" = b0841e8c4d156b8403dc1876c4cbd9011eb583f3
+          git -C source apply --check "$PWD/zplay-source.patch"
+          git -C source apply "$PWD/zplay-source.patch"
+      - name: Compile native ZPLAY
+        shell: bash
+        working-directory: source
+        run: |
+          bash ci/build-mingw64-full.sh
+          test -s artifact/ZPLAY.exe
+          test -s artifact/ZPLAY.com
+          mkdir -p ../build-output
+          cp -a artifact/. ../build-output/
+          cp LICENSE.GPL Copyright ../build-output/
+          printf '%s\n' b0841e8c4d156b8403dc1876c4cbd9011eb583f3 > ../build-output/upstream-commit.txt
+          (cd ../build-output && sha256sum ZPLAY.exe | cut -d ' ' -f 1 > ZPLAY.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZPLAY-native-build
+          path: build-output/
+          if-no-files-found: error
+          retention-days: 7
+  windows-smoke-and-package:
+    runs-on: windows-latest
+    needs: build
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ZPLAY-native-build
+          path: build-output
+      - name: Native Windows executable identity and startup
+        shell: pwsh
+        run: |
+          $exe=(Resolve-Path 'build-output/ZPLAY.exe').Path
+          $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+          if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.0'){throw 'Wrong executable identity'}
+          $hash=(Get-FileHash $exe -Algorithm SHA256).Hash
+          if($hash -ne (Get-Content 'build-output/ZPLAY.sha256').Trim()){throw 'SHA mismatch'}
+          $p=Start-Process -FilePath (Resolve-Path 'build-output/ZPLAY.com').Path -ArgumentList '--no-config --version' -PassThru -NoNewWindow
+          if(-not $p.WaitForExit(30000)){$p.Kill();throw 'Windows startup test timed out'}
+          if($p.ExitCode -ne 0){throw "Windows startup failed: $($p.ExitCode)"}
+          "Native product: $($v.ProductName); OriginalFilename: $($v.OriginalFilename); Version: $($v.ProductVersion); SHA256: $hash; --no-config --version: PASS" | Set-Content -Encoding utf8 BUILD_VERIFICATION.txt
+      - name: Assemble approved installation package
+        shell: pwsh
+        run: |
+          $stream=[IO.File]::Create((Join-Path $PWD 'setup.zip'))
+          try {
+            foreach($part in (Get-ChildItem payload/*.part | Sort-Object Name)){
+              $data=[IO.File]::ReadAllBytes($part.FullName)
+              $stream.Write($data,0,$data.Length)
+            }
+          } finally {$stream.Dispose()}
+          $expected=((Get-Content payload.sha256).Trim() -split '\s+')[0]
+          if((Get-FileHash setup.zip -Algorithm SHA256).Hash -ne $expected){throw 'Runtime installer payload checksum mismatch'}
+          Expand-Archive setup.zip -DestinationPath release
+          Copy-Item build-output -Destination release -Recurse
+          Copy-Item BUILD_VERIFICATION.txt -Destination release
+          if(-not(Test-Path release/INSTALL_ZPLAY.cmd) -or -not(Test-Path release/config/scripts/modernz.lua) -or -not(Test-Path release/build-output/ZPLAY.exe)){throw 'Installer package incomplete'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZPLAY-1.0.0-Windows-x64
+          path: release/
+          if-no-files-found: error
+          retention-days: 30

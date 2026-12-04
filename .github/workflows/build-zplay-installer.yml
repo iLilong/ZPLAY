@@ -1,0 +1,90 @@
+name: Package ZPLAY Windows Setup
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-zplay-installer.yml'
+      - 'installer/**'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: zplay-windows-installer
+  cancel-in-progress: false
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download existing verified Windows x64 player
+        uses: actions/download-artifact@v4
+        with:
+          name: ZPLAY-1.0.0-Windows-x64
+          run-id: 47278389335
+          github-token: ${{ github.token }}
+          path: release
+      - name: Verify the original executable and script syntax
+        shell: pwsh
+        run: |
+          $exe=(Resolve-Path release/build-output/ZPLAY.exe).Path
+          if((Get-FileHash $exe -Algorithm SHA256).Hash -ne '4B89C8E6D4E4843BFC28518332D2501DE6BA4EFC5143F21D21919808D98F38CA'){throw 'Wrong compiled executable'}
+          $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+          if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.0'){throw 'Wrong native executable identity'}
+          foreach($f in Get-ChildItem installer/*.ps1){
+            $tokens=$null; $errors=$null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName,[ref]$tokens,[ref]$errors)|Out-Null
+            if($errors){$errors|Out-String|Write-Host;throw "Invalid PowerShell syntax: $f"}
+          }
+      - name: Compile graphical Windows setup
+        shell: pwsh
+        run: |
+          $iscc=Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if(-not(Test-Path $iscc)){
+            $command=Get-Command ISCC.exe -ErrorAction SilentlyContinue
+            if($command){$iscc=$command.Source}else{throw 'Inno Setup 6 compiler unavailable'}
+          }
+          & $iscc installer/ZPLAY.iss
+          if($LASTEXITCODE -ne 0){throw 'Installer compilation failed'}
+          if(-not(Test-Path setup-output/ZPLAY_Setup.exe)){throw 'Setup executable is missing'}
+      - name: Test install, migration, repair and uninstall as a standard Windows user
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $folder=Join-Path $env:PUBLIC ('ZPLAY-Setup-Test-'+[Guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path $folder | Out-Null
+          Copy-Item setup-output/ZPLAY_Setup.exe,installer/Test-Setup.ps1 $folder
+          $name='ZPLAYTest'+[Guid]::NewGuid().ToString('N').Substring(0,8)
+          $pw='S!z9'+[Guid]::NewGuid().ToString('N')
+          $task='ZPLAY-Installer-Smoke-Test'
+          try{
+            New-LocalUser -Name $name -Password (ConvertTo-SecureString $pw -AsPlainText -Force) -PasswordNeverExpires | Out-Null
+            $account="$env:COMPUTERNAME\$name"
+            & icacls $folder /grant "${account}:(OI)(CI)M" | Out-Null
+            if($LASTEXITCODE -ne 0){throw 'Cannot grant temporary test user access'}
+            $action=New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+(Join-Path $folder 'Test-Setup.ps1')+'" -Installer "'+(Join-Path $folder 'ZPLAY_Setup.exe')+'"')
+            Register-ScheduledTask -TaskName $task -Action $action -User $account -Password $pw -RunLevel Limited -Force | Out-Null
+            Start-ScheduledTask -TaskName $task
+            $result=Join-Path $folder 'result.txt'
+            $until=(Get-Date).AddMinutes(8)
+            while(-not(Test-Path $result) -and (Get-Date) -lt $until){Start-Sleep -Seconds 5}
+            if(-not(Test-Path $result)){throw 'Standard-user installer self-test timed out'}
+            if((Get-Content $result).Trim() -ne 'PASS'){throw 'Standard-user installer self-test failed'}
+            Write-Host 'PASS: native player identity; migration, existing-settings preservation, repair, registration and uninstall.'
+          }finally{
+            foreach($f in Get-ChildItem $folder -Filter '*.log'){Write-Host "---- $($f.Name) ----";Get-Content $f.FullName -Tail 50 | Write-Host}
+            Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
+            Remove-LocalUser -Name $name -ErrorAction SilentlyContinue
+          }
+      - name: Create SHA256 receipt
+        shell: pwsh
+        run: |
+          $hash=(Get-FileHash setup-output/ZPLAY_Setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  ZPLAY_Setup.exe" | Set-Content -Encoding ascii setup-output/ZPLAY_Setup.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZPLAY-1.0.0-Setup-x64
+          path: setup-output/
+          if-no-files-found: error
+          retention-days: 30

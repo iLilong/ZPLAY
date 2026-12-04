@@ -18,9 +18,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     container:
-      image: ghcr.io/btbn/ffmpeg-builds/win64-gpl:latest
+      image: ghcr.io/btbn/ffmpeg-builds/win64-gpl@sha256:888d998d2eefb03ee924e120bd1c1f5061037037266309fbe71d854de2b630d6
     steps:
       - uses: actions/checkout@v4
+      - name: Verify compiler and Wine before expensive dependency builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          export WINEPREFIX="$(mktemp -d /tmp/zplay-wine.XXXXXXXX)"
+          export WINEARCH=win64
+          export WINEDLLOVERRIDES="mscoree,mshtml="
+          test -O "$WINEPREFIX"
+          printf 'WINEPREFIX=%s\nWINEARCH=%s\nWINEDLLOVERRIDES=%s\n' "$WINEPREFIX" "$WINEARCH" "$WINEDLLOVERRIDES" >> "$GITHUB_ENV"
+          printf 'int main(void) { return 0; }\n' > "$WINEPREFIX/zplay-preflight.c"
+          x86_64-w64-mingw32-gcc "$WINEPREFIX/zplay-preflight.c" -o "$WINEPREFIX/zplay-preflight.exe" -static-libgcc -static-libstdc++ -L"$FFBUILD_PREFIX/lib" -lgomp -liconv
+          timeout 180s wine "$WINEPREFIX/zplay-preflight.exe"
+          echo "Windows compiler execution preflight passed."
       - name: Fetch pinned GPL engine and apply ZPLAY source changes
         shell: bash
         run: |

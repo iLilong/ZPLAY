@@ -57,24 +57,31 @@ jobs:
           Copy-Item setup-output/ZPLAY_Setup.exe,installer/Test-Setup.ps1 $folder
           $name='ZPLAYTest'+[Guid]::NewGuid().ToString('N').Substring(0,8)
           $pw='S!z9'+[Guid]::NewGuid().ToString('N')
-          $task='ZPLAY-Installer-Smoke-Test'
           try{
-            New-LocalUser -Name $name -Password (ConvertTo-SecureString $pw -AsPlainText -Force) -PasswordNeverExpires | Out-Null
+            $secure=ConvertTo-SecureString $pw -AsPlainText -Force
+            $user=New-LocalUser -Name $name -Password $secure -PasswordNeverExpires
             $account="$env:COMPUTERNAME\$name"
+            $group=Get-LocalGroup -SID 'S-1-5-32-545'
+            if(-not(Get-LocalGroupMember $group.Name | Where-Object {$_.SID -eq $user.SID})){
+              Add-LocalGroupMember -Group $group.Name -Member $account
+            }
             & icacls $folder /grant "${account}:(OI)(CI)M" | Out-Null
             if($LASTEXITCODE -ne 0){throw 'Cannot grant temporary test user access'}
-            $action=New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+(Join-Path $folder 'Test-Setup.ps1')+'" -Installer "'+(Join-Path $folder 'ZPLAY_Setup.exe')+'"')
-            Register-ScheduledTask -TaskName $task -Action $action -User $account -Password $pw -RunLevel Limited -Force | Out-Null
-            Start-ScheduledTask -TaskName $task
+            $credential=[PSCredential]::new($account,$secure)
+            $args='-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+(Join-Path $folder 'Test-Setup.ps1')+'" -Installer "'+(Join-Path $folder 'ZPLAY_Setup.exe')+'"'
+            $process=Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList $args -Credential $credential -LoadUserProfile -WorkingDirectory $folder -PassThru -RedirectStandardOutput (Join-Path $folder 'stdout.log') -RedirectStandardError (Join-Path $folder 'stderr.log')
             $result=Join-Path $folder 'result.txt'
-            $until=(Get-Date).AddMinutes(8)
-            while(-not(Test-Path $result) -and (Get-Date) -lt $until){Start-Sleep -Seconds 5}
-            if(-not(Test-Path $result)){throw 'Standard-user installer self-test timed out'}
+            $until=(Get-Date).AddMinutes(4)
+            while(-not(Test-Path $result) -and -not $process.HasExited -and (Get-Date) -lt $until){Start-Sleep -Seconds 3}
+            if(-not $process.HasExited){$process.WaitForExit(10000)|Out-Null}
+            if(-not(Test-Path $result)){
+              if(-not $process.HasExited){$process.Kill()}
+              throw "Standard-user test did not return a result. Process exited: $($process.HasExited)"
+            }
             if((Get-Content $result).Trim() -ne 'PASS'){throw 'Standard-user installer self-test failed'}
             Write-Host 'PASS: native player identity; migration, existing-settings preservation, repair, registration and uninstall.'
           }finally{
-            foreach($f in Get-ChildItem $folder -Filter '*.log'){Write-Host "---- $($f.Name) ----";Get-Content $f.FullName -Tail 50 | Write-Host}
-            Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
+            foreach($f in Get-ChildItem $folder -Filter '*.log'){Write-Host "---- $($f.Name) ----";Get-Content $f.FullName -Tail 80 | Write-Host}
             Remove-LocalUser -Name $name -ErrorAction SilentlyContinue
           }
       - name: Create SHA256 receipt

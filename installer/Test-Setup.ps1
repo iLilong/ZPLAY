@@ -5,10 +5,13 @@ $result=Join-Path $folder 'result.txt'
 $log=Join-Path $folder 'test.log'
 function Assert($value,[string]$message){if(-not $value){throw $message}}
 function Run-Wait([string]$path,[string]$args){
+ Add-Content -LiteralPath (Join-Path $folder "started.log") -Value ("RUN: "+$path)
  $p=Start-Process -FilePath $path -ArgumentList $args -PassThru -Wait
+ Add-Content -LiteralPath (Join-Path $folder "started.log") -Value ("EXIT: "+$p.ExitCode)
  Assert ($p.ExitCode -eq 0) "Process failed: $path ($($p.ExitCode))"
 }
 try {
+ Set-Content -LiteralPath (Join-Path $folder 'started.log') -Value 'Standard-user test launched'
  $principal=[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
  Assert (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) 'Installer test must be a standard user'
  $root=Join-Path $env:LOCALAPPDATA 'Programs\ZPLAY'

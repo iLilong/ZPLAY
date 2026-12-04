@@ -4,9 +4,9 @@ $folder=Split-Path -Parent $Installer
 $result=Join-Path $folder 'result.txt'
 $log=Join-Path $folder 'test.log'
 function Assert($value,[string]$message){if(-not $value){throw $message}}
-function Run-Wait([string]$path,[string]$args){
+function Run-Wait([string]$path,[string]$arguments){
  Add-Content -LiteralPath (Join-Path $folder "started.log") -Value ("RUN: "+$path)
- $p=Start-Process -FilePath $path -ArgumentList $args -PassThru -Wait
+ $p=Start-Process -FilePath $path -ArgumentList $arguments -PassThru -Wait
  Add-Content -LiteralPath (Join-Path $folder "started.log") -Value ("EXIT: "+$p.ExitCode)
  Assert ($p.ExitCode -eq 0) "Process failed: $path ($($p.ExitCode))"
 }

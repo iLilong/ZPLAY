@@ -16,7 +16,7 @@ jobs:
       - name: Download the same-run verified Windows x64 player
         uses: actions/download-artifact@v4
         with:
-          name: ZPLAY-1.0.1-Windows-x64
+          name: ZPLAY-1.0.2-Windows-x64
           path: release
       - name: Verify the new executable and script syntax
         shell: pwsh
@@ -24,7 +24,7 @@ jobs:
           $exe=(Resolve-Path release/build-output/ZPLAY.exe).Path
           if((Get-FileHash $exe -Algorithm SHA256).Hash -ne (Get-Content release/build-output/ZPLAY.sha256).Trim()){throw 'Wrong compiled executable'}
           $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-          if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.1'){throw 'Wrong native executable identity'}
+          if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.2'){throw 'Wrong native executable identity'}
           foreach($f in Get-ChildItem installer/*.ps1){
             $tokens=$null; $errors=$null
             [System.Management.Automation.Language.Parser]::ParseFile($f.FullName,[ref]$tokens,[ref]$errors)|Out-Null
@@ -73,7 +73,7 @@ jobs:
               throw "Standard-user test did not return a result. Process exited: $($process.HasExited)"
             }
             if((Get-Content $result).Trim() -ne 'PASS'){throw 'Standard-user installer self-test failed'}
-            Write-Host 'PASS: native player identity; native config-name migration, conditional scaling, Action Detail files, existing-settings preservation, repair, registration and uninstall.'
+            Write-Host 'PASS: native player identity; native config-name migration, conditional scaling, Action Detail files, existing-settings preservation, online video launcher, bundled streaming tools, repair, registration and uninstall.'
           }finally{
             foreach($f in Get-ChildItem $folder -Filter '*.log'){Write-Host "---- $($f.Name) ----";Get-Content $f.FullName -Tail 80 | Write-Host}
             Remove-LocalUser -Name $name -ErrorAction SilentlyContinue
@@ -85,7 +85,7 @@ jobs:
           "$hash  ZPLAY_Setup.exe" | Set-Content -Encoding ascii setup-output/ZPLAY_Setup.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: ZPLAY-1.0.1-Setup-x64
+          name: ZPLAY-1.0.2-Setup-x64
           path: setup-output/
           if-no-files-found: error
           retention-days: 30

@@ -1,13 +1,13 @@
-#define Version "1.0.1"
+#define Version "1.0.2"
 [Setup]
 AppId={{04A4A4E4-D486-4F99-AE59-2C553B592249}
 AppName=ZPLAY
 AppVersion={#Version}
 AppPublisher=ZPLAY
 AppPublisherURL=https://github.com/iLilong/ZPLAY
-VersionInfoVersion=1.0.1.0
+VersionInfoVersion=1.0.2.0
 VersionInfoProductName=ZPLAY
-VersionInfoProductVersion=1.0.1
+VersionInfoProductVersion=1.0.2
 VersionInfoDescription=ZPLAY Windows Setup
 DefaultDirName={localappdata}\Programs\ZPLAY
 DisableDirPage=yes
@@ -39,6 +39,11 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Files]
 Source: "..\release\build-output\ZPLAY.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\release\build-output\ZPLAY.com"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\release\build-output\yt-dlp.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\release\build-output\deno.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\release\build-output\yt-dlp-LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\release\build-output\deno-LICENSE.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\release\build-output\STREAMING_COMPONENTS.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\release\build-output\libbluray-*.jar"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\release\build-output\LICENSE.GPL"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\release\build-output\Copyright"; DestDir: "{app}"; Flags: ignoreversion

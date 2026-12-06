@@ -1,4 +1,4 @@
-"""Transform the SHA-verified approved 1.0.0 payload into 1.0.1."""
+"""Transform the SHA-verified approved 1.0.0 payload into 1.0.2."""
 import json
 import shutil
 import sys
@@ -29,7 +29,7 @@ for src in (root/"release-overlay").rglob("*"):
 shutil.copyfile(root/"zplay-source.patch",release/"ZPLAY-source.patch")
 # Keep the previous portable command installer compatible for fresh installs.
 p=release/"INSTALL_ZPLAY.ps1"
-data=p.read_bytes().replace(b"1.0.0",b"1.0.1")
+data=p.read_bytes().replace(b"1.0.0",b"1.0.2")
 needle=b" $shipped=Join-Path $root 'config'"
 assert data.count(needle)==1
 data=data.replace(needle,b""" # Do not install an active MPV-named config. Preserve imported legacy data as backup.
@@ -38,9 +38,12 @@ data=data.replace(needle,b""" # Do not install an active MPV-named config. Prese
   [IO.File]::Move($legacy,(Join-Path $configStage ('zplay.conf.imported-'+[Guid]::NewGuid().ToString('N')+'.bak')))
  }
 """+needle)
+needle=b"'ZPLAY.exe','ZPLAY.com','LICENSE.GPL','Copyright','ZPLAY.sha256','upstream-commit.txt'"
+assert data.count(needle)==1
+data=data.replace(needle,needle+b",'yt-dlp.exe','deno.exe','yt-dlp-LICENSES.txt','deno-LICENSE.md','STREAMING_COMPONENTS.txt'")
 p.write_bytes(data)
 (release/"START_HERE.txt").write_text(
-"""ZPLAY 1.0.1 | Windows x64
+"""ZPLAY 1.0.2 | Windows x64
 
 Existing installations: use the separate ZPLAY_Setup.exe from the same
 GitHub build to upgrade. Close ZPLAY first. The graphical installer migrates
@@ -59,10 +62,19 @@ It enhances residual detail only, and may not help severe source motion blur.
 Ctrl+Shift+M selects Clear Action (frame blending off).
 No video files are modified.
 
+Online video: use the permanent link button on Home or the link icon in More;
+Ctrl+U opens the panel and Ctrl+V pastes a link into it. Choose Best or a maximum
+resolution from 2160p through 240p and press Enter. Open the same panel during
+a web stream to apply another quality; the same playlist entry is reloaded,
+seeking back when possible. Available qualities depend on the source.
+Public YouTube/VK URLs and direct HTTP(S) media streams are supported by the
+bundled yt-dlp/Deno resolver. No DRM bypass or sign-in support is promised.
+Direct fixed-resolution sources cannot be made to offer alternate renditions.
+
 No Docker, compiler or original MPV required on your computer.
 GPL upstream source pinned to b0841e8c4d156b8403dc1876c4cbd9011eb583f3.
 See ZPLAY-source.patch and build-output/LICENSE.GPL for licensing.
 """,encoding="utf-8")
 # Historical receipts in the approved payload remain historical, not release proof.
-(release/"UPDATE_1.0.1.txt").write_text(
-"Native config filename, conditional default scaling migration and optional Action Detail shader. All other approved runtime files retained. See BUILD_VERIFICATION.txt for this build's verification.\n",encoding="utf-8")
+(release/"UPDATE_1.0.2.txt").write_text(
+"Online playback launcher, thin typography, selectable streaming quality, bundled streaming resolver. All prior approved features retained. See BUILD_VERIFICATION.txt for this build's verification.\n",encoding="utf-8")

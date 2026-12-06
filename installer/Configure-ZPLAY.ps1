@@ -70,7 +70,7 @@ function Apply-KnownUpdates {
       }
     }
     if($updated -cne $original){
-      $backup=$target+'.pre-1.0.1-'+[Guid]::NewGuid().ToString('N')+'.bak'
+      $backup=$target+'.pre-1.0.2-'+[Guid]::NewGuid().ToString('N')+'.bak'
       $tmp=$target+'.tmp-'+[Guid]::NewGuid().ToString('N')
       try{
         [IO.File]::WriteAllText($tmp,$updated,[Text.UTF8Encoding]::new($false))
@@ -86,7 +86,7 @@ try {
   $hash=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
   if($hash -ne (Get-Content -LiteralPath (Join-Path $InstallDir 'ZPLAY.sha256')).Trim()){throw 'ZPLAY executable checksum mismatch.'}
   $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-  if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.1'){throw 'Incorrect ZPLAY executable metadata.'}
+  if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.2'){throw 'Incorrect ZPLAY executable metadata.'}
   $p=Start-Process -FilePath (Join-Path $InstallDir 'ZPLAY.com') -ArgumentList '--no-config --version' -WorkingDirectory $InstallDir -PassThru -WindowStyle Hidden
   if(-not $p.WaitForExit(30000)){$p.Kill();throw 'Native startup timed out.'}
   if($p.ExitCode -ne 0){throw "Native startup failed: $($p.ExitCode)"}

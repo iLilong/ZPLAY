@@ -28,5 +28,60 @@
     "path": "scripts/cinema_menu.lua",
     "from": "  profile('Clear Action (no blending)','Motion - Clear Action'),",
     "to": "  profile('Clear Action (no blending)','Motion - Clear Action'),\n  cmd('Action Detail (deblur approximation)','script-message-to action_detail toggle'),"
+  },
+  {
+    "path": "scripts/media_library.lua",
+    "from": "local function open_url()\n prompt('Enter media URL','',function(v,ret)\n  v=(v or ''):match('^%s*(.-)%s*$')\n  if v and v:match('^https?://') then mp.commandv('loadfile',v,'replace') else open(ret);mp.osd_message('Enter an HTTP or HTTPS URL',3) end\n end)\nend",
+    "to": "local function open_url()\n close(true)\n mp.commandv('script-message-to','online_video','open')\nend"
+  },
+  {
+    "path": "scripts/media_library.lua",
+    "from": "action('file',function()picker('open')end);action('folder',function()picker('folder')end);action('link',open_url);action('history',function()go('history')end)",
+    "to": "action('file',function()picker('open')end);action('folder',function()picker('folder')end);action('history',function()go('history')end)"
+  },
+  {
+    "path": "scripts/media_library.lua",
+    "from": " local top=134",
+    "to": " -- The link is always visible on Home, never dependent on hover.\n if page=='gallery' then\n  local bw=math.min(220,W-right-x)\n  if bw>=180 then\n   rect(x,78,bw,40,'2E2E34')\n   icon('link',x+24,98,'D0D0D0',24)\n   label(x+46,86,'Online video',22,'D0D0D0',bw-50,nil,32,24)\n   hit(x,78,bw,40,open_url)\n  else button(x,78,48,40,'link',open_url) end\n end\n local top=134"
+  },
+  {
+    "path": "scripts/media_library.lua",
+    "from": "   if primary then button(cx-26,cy+20,52,46,primary[1],primary[2]) end",
+    "to": "   if primary then\n    if page=='gallery' then\n     button(cx-58,cy+20,52,46,primary[1],primary[2])\n     button(cx+6,cy+20,52,46,'link',open_url)\n    else button(cx-26,cy+20,52,46,primary[1],primary[2]) end\n   end"
+  },
+  {
+    "path": "scripts/cinema_menu.lua",
+    "from": "  child('Playback  >','playback'), child('Chapters  >','chapters'),",
+    "to": "  row('Online video','online'), child('Playback  >','playback'), child('Chapters  >','chapters'),"
+  },
+  {
+    "path": "scripts/cinema_menu.lua",
+    "from": "  {title='Volume',icon='speaker',action='volume-slider'}",
+    "to": "  {title='Volume',icon='speaker',action='volume-slider'},\n  {title='Online video / quality',icon='link',action='online'}"
+  },
+  {
+    "path": "scripts/cinema_menu.lua",
+    "from": " elseif kind=='speaker' then",
+    "to": " elseif kind=='link' then\n  line(11,5,15,2);line(15,2,19,2);line(19,2,22,5);line(22,5,22,9);line(22,9,17,14)\n  line(13,19,9,22);line(9,22,5,22);line(5,22,2,19);line(2,19,2,15);line(2,15,7,10)\n  line(8,16,16,8)\n elseif kind=='speaker' then"
+  },
+  {
+    "path": "scripts/cinema_menu.lua",
+    "from": " elseif it.action=='volume-slider' then",
+    "to": " elseif it.action=='online' then\n  mp.commandv('script-message-to','online_video','open')\n elseif it.action=='volume-slider' then"
+  },
+  {
+    "path": "input.conf",
+    "from": "Ctrl+v            loadfile \"${clipboard/text}\" replace                                # Paste & Play URL (YouTube/VK/Web)",
+    "to": "Ctrl+v            script-message-to online_video paste  # Paste URL into the visible online video panel\nCtrl+u            script-message-to online_video open   # Open online video / streaming quality"
+  },
+  {
+    "path": "menu.conf",
+    "from": "&Playback\n",
+    "to": "&Online video / quality\tscript-message-to online_video open\n\n&Playback\n"
+  },
+  {
+    "path": "zplay.conf",
+    "from": "ytdl-raw-options=ignore-errors=,no-check-certificates=",
+    "to": "ytdl-raw-options=ignore-config="
   }
 ]

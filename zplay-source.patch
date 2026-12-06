@@ -1329,7 +1329,7 @@ index 0d1eb358d9db646e780eef6ada2fc59440b5128b..7e28c1e7d07a58abb728b6122158586d
              Config(
                  name: "Keyboard Shortcuts Config…",
 diff --git a/osdep/mpv.rc b/osdep/mpv.rc
-index e0a20a2a252fc3f0b5119b0beb0ab77c55c5f519..93c8668d427e7ec76ce6afafa4b87846b624625b 100644
+index e0a20a2a252fc3f0b5119b0beb0ab77c55c5f519..16b0ef0cd5a32e5d0643add5a3b1a42b3926cdc1 100644
 --- a/osdep/mpv.rc
 +++ b/osdep/mpv.rc
 @@ -19,8 +19,8 @@
@@ -1338,8 +1338,8 @@ index e0a20a2a252fc3f0b5119b0beb0ab77c55c5f519..93c8668d427e7ec76ce6afafa4b87846
  VS_VERSION_INFO VERSIONINFO
 -    FILEVERSION 2, 0, 0, 0
 -    PRODUCTVERSION 2, 0, 0, 0
-+    FILEVERSION 1, 0, 1, 0
-+    PRODUCTVERSION 1, 0, 1, 0
++    FILEVERSION 1, 0, 2, 0
++    PRODUCTVERSION 1, 0, 2, 0
      FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
      FILEFLAGS 0
      FILEOS VOS__WINDOWS32
@@ -1354,14 +1354,14 @@ index e0a20a2a252fc3f0b5119b0beb0ab77c55c5f519..93c8668d427e7ec76ce6afafa4b87846
 +                VALUE "Comments", "ZPLAY is derived from mpv 0.42.0 and distributed under the terms of the GNU General Public License Version 2 or later."
 +                VALUE "CompanyName", "ZPLAY"
 +                VALUE "FileDescription", "ZPLAY"
-+                VALUE "FileVersion", "1.0.1"
++                VALUE "FileVersion", "1.0.2"
                  VALUE "LegalCopyright", MPVCOPYRIGHT_W
 -                VALUE "OriginalFilename", "mpv.exe"
 -                VALUE "ProductName", "mpv"
 -                VALUE "ProductVersion", VERSION
 +                VALUE "OriginalFilename", "ZPLAY.exe"
 +                VALUE "ProductName", "ZPLAY"
-+                VALUE "ProductVersion", "1.0.1"
++                VALUE "ProductVersion", "1.0.2"
              }
          }
          BLOCK "VarFileInfo" {
@@ -1434,7 +1434,7 @@ index 598c81998f5f8cfec443a563c758fc065f24cb41..1503b9468bab5485ab14f1bccf8d56fd
  
      if (!strcmp(v, "perwait")) {
 diff --git a/osdep/w32_register.c b/osdep/w32_register.c
-index 90b114fedc12c16220463a2764a797981a5f8a76..e32cbe59d4fa1b15b56ed2dde54ae7b3e683c4b4 100644
+index 90b114fedc12c16220463a2764a797981a5f8a76..8b83b38bca101deb1cc689b068d0ac7a6e526adb 100644
 --- a/osdep/w32_register.c
 +++ b/osdep/w32_register.c
 @@ -32,8 +32,8 @@
@@ -1559,8 +1559,8 @@ index 90b114fedc12c16220463a2764a797981a5f8a76..e32cbe59d4fa1b15b56ed2dde54ae7b3
      reg_add_str(log, root, KEY_MPV_UNINSTALL, L"DisplayIcon", icon_path);
 -    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"DisplayVersion", L"" VERSION);
 -    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"Version", L"" VERSION);
-+    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"DisplayVersion", L"1.0.1");
-+    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"Version", L"1.0.1");
++    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"DisplayVersion", L"1.0.2");
++    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"Version", L"1.0.2");
      reg_add_dwr(log, root, KEY_MPV_UNINSTALL, L"Language", 1033);
 -    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"UninstallString", L"mpv.exe --no-config --unregister");
 +    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"UninstallString", L"ZPLAY.exe --no-config --unregister");
@@ -1664,8 +1664,60 @@ index 78e3b5dd138f7b9b56c44994a6816687816e2fe6..a661ace241d3c9adcb475a512ed55b9f
  end)
  
  mp.add_key_binding(nil, "edit-input-conf", function ()
+diff --git a/player/lua/ytdl_hook.lua b/player/lua/ytdl_hook.lua
+index 025bfcd8b95bf0d4a5092d75732f119e2cc406e8..c227a59402f48807d9d21e1f44fb159233fc5a30 100644
+--- a/player/lua/ytdl_hook.lua
++++ b/player/lua/ytdl_hook.lua
+@@ -4,7 +4,7 @@ local options = require 'mp.options'
+ 
+ local o = {
+     exclude = "",
+-    include = "^%w+%.youtube%.com/|^youtube%.com/|^youtu%.be/|^%w+%.twitch%.tv/|^twitch%.tv/",
++    include = "^%w+%.youtube%.com/|^youtube%.com/|^youtu%.be/|^%w+%.twitch%.tv/|^twitch%.tv/|^vk%.com/|^%w+%.vk%.com/|^vkvideo%.ru/|^%w+%.vkvideo%.ru/",
+     try_ytdl_first = false,
+     use_manifests = false,
+     all_formats = true,
+@@ -675,7 +675,10 @@ local function add_single_video(json)
+     stream_delay = math.max(stream_delay,
+         get_stream_delay(has_requested_formats and requested_formats or {json}))
+ 
+-    if o.use_manifests and valid_manifest(json) then
++    -- The ZPLAY launcher requests a single exact rendition. Other playback
++    -- retains the upstream all-format track list and manifest behavior.
++    local selected_rendition = mp.get_property_bool("user-data/zplay/online-quality", false)
++    if not selected_rendition and o.use_manifests and valid_manifest(json) then
+         -- prefer manifest_url if present
+         format_info = "manifest"
+ 
+@@ -703,7 +706,7 @@ local function add_single_video(json)
+ 
+         -- Not having requested_formats usually hints to HLS master playlist
+         -- usage, which we don't want to split off, at least not yet.
+-        if (all_formats and o.all_formats) and
++        if not selected_rendition and (all_formats and o.all_formats) and
+            (has_requested_formats or o.force_all_formats)
+         then
+             format_info = "all_formats (separate)"
+@@ -973,6 +976,17 @@ local function run_ytdl_hook(url)
+             for path in o.ytdl_path:gmatch("[^" .. separator .. "]+") do
+                 table.insert(ytdl.paths_to_search, path)
+             end
++        else
++            ytdl.paths_to_search = {"yt-dlp", "yt-dlp_x86", "youtube-dl"}
++            if platform_is_windows() then
++                -- Prefer ZPLAY's verified bundled resolver; Deno lives beside it.
++                -- No PATH change and no dependence on another player's files.
++                local bundled = mp.command_native({"expand-path", "~~exe_dir/yt-dlp.exe"})
++                local info = bundled and utils.file_info(bundled)
++                if info and info.is_file then
++                    table.insert(ytdl.paths_to_search, 1, bundled)
++                end
++            end
+         end
+ 
+         for _, path in pairs(ytdl.paths_to_search) do
 diff --git a/player/main.c b/player/main.c
-index 2fbb19d602ad57192bdfb8dca1ac7b8382108ca2..024b08f059b2e72655bed54da88c04026b91504c 100644
+index 2fbb19d602ad57192bdfb8dca1ac7b8382108ca2..334935f777b729459beb39dbc26b27f715b4787c 100644
 --- a/player/main.c
 +++ b/player/main.c
 @@ -99,7 +99,7 @@ enum exit_reason {
@@ -1691,7 +1743,7 @@ index 2fbb19d602ad57192bdfb8dca1ac7b8382108ca2..024b08f059b2e72655bed54da88c0402
  {
      int v = always ? MSGL_INFO : MSGL_V;
 -    mp_msg(log, v, "%s %s\n", mpv_version, mpv_copyright);
-+    mp_msg(log, v, "ZPLAY 1.0.1 (based on %s) %s\n", mpv_version, mpv_copyright);
++    mp_msg(log, v, "ZPLAY 1.0.2 (based on %s) %s\n", mpv_version, mpv_copyright);
      if (strcmp(mpv_builddate, "UNKNOWN"))
          mp_msg(log, v, " built on %s\n", mpv_builddate);
      mp_msg(log, v, "libplacebo version: %s\n", PL_VERSION);

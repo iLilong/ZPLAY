@@ -42,6 +42,12 @@ volume=37
  Assert ((Get-FileHash (Join-Path $root 'ZPLAY.exe')).Hash -eq (Get-Content -LiteralPath (Join-Path $folder 'expected-native.sha256')).Trim()) 'Installed binary differs from the verified build'
  Assert (Test-Path (Join-Path $cfg 'scripts\modernz.lua')) 'Approved interface missing'
  Assert (Test-Path (Join-Path $cfg 'scripts\action_detail.lua')) 'Action Detail control missing'
+ Assert (Test-Path (Join-Path $cfg 'scripts\online_video.lua')) 'Online video control missing'
+ Assert (Test-Path (Join-Path $root 'yt-dlp.exe')) 'Streaming resolver missing'
+ Assert (Test-Path (Join-Path $root 'deno.exe')) 'JavaScript runtime missing'
+ Assert ((Get-Content -LiteralPath (Join-Path $cfg 'input.conf') -Raw) -match 'online_video open') 'Online video shortcut missing'
+ Assert ((Get-Content -LiteralPath (Join-Path $cfg 'scripts\media_library.lua') -Raw) -match 'Online video') 'Home link missing'
+ Assert ((Get-Content -LiteralPath (Join-Path $cfg 'scripts\cinema_menu.lua') -Raw) -match 'Online video / quality') 'Quality menu missing'
  Assert (Test-Path (Join-Path $cfg 'shaders\ActionDetail.glsl')) 'Action Detail shader missing'
  Assert (-not(Test-Path (Join-Path $cfg 'mpv.conf'))) 'Former config name remains active'
  $current=Join-Path $cfg 'zplay.conf'
@@ -49,7 +55,7 @@ volume=37
  $content=Get-Content -LiteralPath $current -Raw
  Assert ($content -match '(?m)^volume=37\s*$') 'Custom setting was lost'
  Assert ($content -match '(?m)^scale=spline36\s*$' -and $content -match '(?m)^dscale=mitchell\s*$') 'Known scaling defaults were not upgraded'
- $backup=Get-ChildItem $cfg -Filter 'zplay.conf.pre-1.0.1-*.bak' | Select-Object -First 1
+ $backup=Get-ChildItem $cfg -Filter 'zplay.conf.pre-1.0.2-*.bak' | Select-Object -First 1
  Assert ($null -ne $backup -and (Get-FileHash $backup.FullName).Hash -eq $legacyHash) 'Original config not preserved byte-for-byte'
  Assert ((Get-Content -LiteralPath (Join-Path $cfg 'menu.conf') -Raw) -match 'Edit zplay.conf in editor') 'Config editor label not migrated'
  Assert ((Get-Content -LiteralPath (Join-Path $cfg 'menu.conf') -Raw) -match 'Action Detail') 'Action Detail menu missing' 
@@ -72,6 +78,8 @@ volume=37
  Assert ($null -ne $uninstaller) 'Uninstaller missing'
  Run-Wait $uninstaller.FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
  Assert (-not(Test-Path (Join-Path $root 'ZPLAY.exe'))) 'Uninstall failed to remove executable'
+ Assert (-not(Test-Path (Join-Path $root 'yt-dlp.exe'))) 'Uninstall failed to remove streaming resolver'
+ Assert (-not(Test-Path (Join-Path $root 'deno.exe'))) 'Uninstall failed to remove JavaScript runtime'
  Assert (Test-Path (Join-Path $cfg 'zplay.conf')) 'Uninstall removed configuration'
  Assert (Test-Path (Join-Path $state 'watch_history.jsonl')) 'Uninstall removed history'
  Assert ((Get-FileHash (Join-Path $old 'mpv.conf')).Hash -eq $oldHash) 'Uninstall changed original MPV'

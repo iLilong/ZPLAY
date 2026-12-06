@@ -36,4 +36,4 @@ assert (release/"ZPLAY-source.patch").read_bytes()==(root/"zplay-source.patch").
 main=(release/"config/zplay.conf").read_text(encoding="utf-8").split("[Picture - Suggested Adjustments]")[0]
 for line in ["scale=spline36","cscale=bilinear","dscale=mitchell","interpolation=no","hwdec=auto-safe","glsl-shaders="]:
     assert line in main.splitlines(),line
-print(f"PASS: {len(actual)} config files; approved content retained except exact documented updates and two new Action Detail files.")
+print(f"PASS: {len(actual)} config files; approved content retained except exact documented updates and the cumulative release overlay.")

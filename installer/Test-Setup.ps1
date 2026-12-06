@@ -23,14 +23,36 @@ try {
  Set-Content -LiteralPath (Join-Path $old 'mpv.conf') -Value 'original-do-not-edit'
  Set-Content -LiteralPath (Join-Path $old 'test-playlist.txt') -Value 'my playlist'
  Set-Content -LiteralPath (Join-Path $cfg 'cinema_ui_overrides.conf') -Value 'existing-settings'
+ $legacy=@'
+# --- DEFAULT: MAXIMUM LOW PICTURE QUALITY / MINIMUM GPU RENDERING LOAD ---
+# Fast hardware filtering for all video scaling; no optional picture effects.
+scale=bilinear
+cscale=bilinear
+dscale=bilinear
+volume=37
+'@
+ Set-Content -LiteralPath (Join-Path $cfg 'mpv.conf') -Value $legacy -Encoding UTF8
+ $legacyHash=(Get-FileHash (Join-Path $cfg 'mpv.conf')).Hash
  Set-Content -LiteralPath (Join-Path $oldState 'watch_history.jsonl') -Value 'saved-history'
  $oldHash=(Get-FileHash (Join-Path $old 'mpv.conf')).Hash
  $setupLog=Join-Path $folder 'install.log'
  $params='/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=migrate /LOG="'+$setupLog+'"'
  Run-Wait $Installer $params
  Assert (Test-Path (Join-Path $root 'ZPLAY.exe')) 'Player missing'
- Assert ((Get-FileHash (Join-Path $root 'ZPLAY.exe')).Hash -eq '4B89C8E6D4E4843BFC28518332D2501DE6BA4EFC5143F21D21919808D98F38CA') 'Installed binary differs from the verified build'
+ Assert ((Get-FileHash (Join-Path $root 'ZPLAY.exe')).Hash -eq (Get-Content -LiteralPath (Join-Path $folder 'expected-native.sha256')).Trim()) 'Installed binary differs from the verified build'
  Assert (Test-Path (Join-Path $cfg 'scripts\modernz.lua')) 'Approved interface missing'
+ Assert (Test-Path (Join-Path $cfg 'scripts\action_detail.lua')) 'Action Detail control missing'
+ Assert (Test-Path (Join-Path $cfg 'shaders\ActionDetail.glsl')) 'Action Detail shader missing'
+ Assert (-not(Test-Path (Join-Path $cfg 'mpv.conf'))) 'Former config name remains active'
+ $current=Join-Path $cfg 'zplay.conf'
+ Assert (Test-Path $current) 'Native configuration missing'
+ $content=Get-Content -LiteralPath $current -Raw
+ Assert ($content -match '(?m)^volume=37\s*$') 'Custom setting was lost'
+ Assert ($content -match '(?m)^scale=spline36\s*$' -and $content -match '(?m)^dscale=mitchell\s*$') 'Known scaling defaults were not upgraded'
+ $backup=Get-ChildItem $cfg -Filter 'zplay.conf.pre-1.0.1-*.bak' | Select-Object -First 1
+ Assert ($null -ne $backup -and (Get-FileHash $backup.FullName).Hash -eq $legacyHash) 'Original config not preserved byte-for-byte'
+ Assert ((Get-Content -LiteralPath (Join-Path $cfg 'menu.conf') -Raw) -match 'Edit zplay.conf in editor') 'Config editor label not migrated'
+ Assert ((Get-Content -LiteralPath (Join-Path $cfg 'menu.conf') -Raw) -match 'Action Detail') 'Action Detail menu missing' 
  Assert ((Get-Content (Join-Path $cfg 'cinema_ui_overrides.conf')) -eq 'existing-settings') 'Existing settings changed'
  Assert ((Get-Content (Join-Path $cfg 'test-playlist.txt')) -eq 'my playlist') 'Playlist migration failed'
  Assert ((Get-Content (Join-Path $state 'watch_history.jsonl')) -eq 'saved-history') 'History migration failed'
@@ -39,15 +61,18 @@ try {
  Assert ((Get-Item -LiteralPath $key).GetValue('') -ieq (Join-Path $root 'ZPLAY.exe')) 'Native registration missing'
  $shortcut=Join-Path ([Environment]::GetFolderPath('Programs')) 'ZPLAY.lnk'
  Assert (Test-Path $shortcut) 'Start menu shortcut missing'
- Set-Content -LiteralPath (Join-Path $cfg 'mpv.conf') -Value 'my user-edited config'
+ Set-Content -LiteralPath (Join-Path $cfg 'zplay.conf') -Value 'my user-edited config'
+ Set-Content -LiteralPath (Join-Path $cfg 'mpv.conf') -Value 'legacy collision backup'
  $repairLog=Join-Path $folder 'repair.log'
  Run-Wait $Installer ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS="" /LOG="'+$repairLog+'"')
- Assert ((Get-Content (Join-Path $cfg 'mpv.conf')) -eq 'my user-edited config') 'Repair overwrote user settings'
+ Assert ((Get-Content (Join-Path $cfg 'zplay.conf')) -eq 'my user-edited config') 'Repair overwrote user settings'
+ $collision=Get-ChildItem $cfg -Filter 'zplay.conf.legacy-*.bak' | Select-Object -First 1
+ Assert ($null -ne $collision -and (Get-Content $collision.FullName) -eq 'legacy collision backup') 'Collision backup failed'
  $uninstaller=Get-ChildItem $root -Filter 'unins*.exe' | Select-Object -First 1
  Assert ($null -ne $uninstaller) 'Uninstaller missing'
  Run-Wait $uninstaller.FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
  Assert (-not(Test-Path (Join-Path $root 'ZPLAY.exe'))) 'Uninstall failed to remove executable'
- Assert (Test-Path (Join-Path $cfg 'mpv.conf')) 'Uninstall removed configuration'
+ Assert (Test-Path (Join-Path $cfg 'zplay.conf')) 'Uninstall removed configuration'
  Assert (Test-Path (Join-Path $state 'watch_history.jsonl')) 'Uninstall removed history'
  Assert ((Get-FileHash (Join-Path $old 'mpv.conf')).Hash -eq $oldHash) 'Uninstall changed original MPV'
  Assert (-not(Test-Path $key)) 'Uninstall did not remove the app registration'

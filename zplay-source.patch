@@ -1198,8 +1198,24 @@ Z{|D=G^xctVAjJRx002ovPDHLkV1ke!sD=Ol
 literal 0
 HcmV?d00001
 
+diff --git a/etc/mpv.conf b/etc/zplay.conf
+similarity index 98%
+rename from etc/mpv.conf
+rename to etc/zplay.conf
+index 15aad5f985c1b298948e125265f25e02ffe5c568..7228de04239e39168540244629459fb79aecc8f5 100644
+--- a/etc/mpv.conf
++++ b/etc/zplay.conf
+@@ -5,7 +5,7 @@
+ #
+ # The commented example options usually do _not_ set the default values. Call
+ # mpv with --list-options to see the default values for most options. There is
+-# no builtin or example mpv.conf with all the defaults.
++# no builtin or example zplay.conf with all the defaults.
+ #
+ #
+ # Configuration files are read system-wide from /etc/mpv or /usr/local/etc/mpv,
 diff --git a/meson.build b/meson.build
-index b15f31030627aaceaea0c536d168ddc628c5aa6c..26709a9edc7d9ef52704dafacedb9a5d5d865c80 100644
+index b15f31030627aaceaea0c536d168ddc628c5aa6c..353c836671be4be8b8e519c86431d0195809ff7c 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -1823,8 +1823,8 @@ if win32
@@ -1213,6 +1229,15 @@ index b15f31030627aaceaea0c536d168ddc628c5aa6c..26709a9edc7d9ef52704dafacedb9a5d
  
      sources += windows.compile_resources('osdep/mpv.rc', args: res_flags, depend_files: resources,
                                           depends: version_h, include_directories: res_includes)
+@@ -1863,7 +1863,7 @@ endif
+ if get_option('cplayer')
+     datadir = get_option('datadir')
+ 
+-    conf_files = ['etc/mpv.conf', 'etc/encoding-profiles.conf', 'etc/input.conf',
++    conf_files = ['etc/zplay.conf', 'etc/encoding-profiles.conf', 'etc/input.conf',
+                   'etc/mplayer-input.conf', 'etc/restore-old-bindings.conf',
+                   'etc/restore-osc-bindings.conf']
+     install_data(conf_files, install_tag: 'doc', install_dir: join_paths(datadir, 'doc', 'mpv'))
 @@ -1891,18 +1891,18 @@ if get_option('cplayer')
      install_data('etc/mpv-symbolic.svg', install_tag: 'xdg',
                   install_dir: join_paths(hicolor_dir, 'symbolic', 'apps'))
@@ -1290,8 +1315,21 @@ index 6180f5fd8041c8cdc1748d187298dcfc0c64417a..b051209dc5c78ff61717959dbabe631f
      <application xmlns="urn:schemas-microsoft-com:asm.v3">
          <windowsSettings>
              <consoleAllocationPolicy xmlns="http://schemas.microsoft.com/SMI/2024/WindowsSettings">detached</consoleAllocationPolicy>
+diff --git a/osdep/mac/menu_bar.swift b/osdep/mac/menu_bar.swift
+index 0d1eb358d9db646e780eef6ada2fc59440b5128b..7e28c1e7d07a58abb728b6122158586dff8d2a03 100644
+--- a/osdep/mac/menu_bar.swift
++++ b/osdep/mac/menu_bar.swift
+@@ -105,7 +105,7 @@ class MenuBar: NSObject, EventSubscriber {
+                 key: ",",
+                 action: #selector(settings(_:)),
+                 target: self,
+-                url: "mpv.conf"
++                url: "zplay.conf"
+             ),
+             Config(
+                 name: "Keyboard Shortcuts Config…",
 diff --git a/osdep/mpv.rc b/osdep/mpv.rc
-index e0a20a2a252fc3f0b5119b0beb0ab77c55c5f519..b02604c39b48d6ee07ae3c3894ea95278cfb1f77 100644
+index e0a20a2a252fc3f0b5119b0beb0ab77c55c5f519..93c8668d427e7ec76ce6afafa4b87846b624625b 100644
 --- a/osdep/mpv.rc
 +++ b/osdep/mpv.rc
 @@ -19,8 +19,8 @@
@@ -1300,8 +1338,8 @@ index e0a20a2a252fc3f0b5119b0beb0ab77c55c5f519..b02604c39b48d6ee07ae3c3894ea9527
  VS_VERSION_INFO VERSIONINFO
 -    FILEVERSION 2, 0, 0, 0
 -    PRODUCTVERSION 2, 0, 0, 0
-+    FILEVERSION 1, 0, 0, 0
-+    PRODUCTVERSION 1, 0, 0, 0
++    FILEVERSION 1, 0, 1, 0
++    PRODUCTVERSION 1, 0, 1, 0
      FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
      FILEFLAGS 0
      FILEOS VOS__WINDOWS32
@@ -1316,14 +1354,14 @@ index e0a20a2a252fc3f0b5119b0beb0ab77c55c5f519..b02604c39b48d6ee07ae3c3894ea9527
 +                VALUE "Comments", "ZPLAY is derived from mpv 0.42.0 and distributed under the terms of the GNU General Public License Version 2 or later."
 +                VALUE "CompanyName", "ZPLAY"
 +                VALUE "FileDescription", "ZPLAY"
-+                VALUE "FileVersion", "1.0.0"
++                VALUE "FileVersion", "1.0.1"
                  VALUE "LegalCopyright", MPVCOPYRIGHT_W
 -                VALUE "OriginalFilename", "mpv.exe"
 -                VALUE "ProductName", "mpv"
 -                VALUE "ProductVersion", VERSION
 +                VALUE "OriginalFilename", "ZPLAY.exe"
 +                VALUE "ProductName", "ZPLAY"
-+                VALUE "ProductVersion", "1.0.0"
++                VALUE "ProductVersion", "1.0.1"
              }
          }
          BLOCK "VarFileInfo" {
@@ -1396,7 +1434,7 @@ index 598c81998f5f8cfec443a563c758fc065f24cb41..1503b9468bab5485ab14f1bccf8d56fd
  
      if (!strcmp(v, "perwait")) {
 diff --git a/osdep/w32_register.c b/osdep/w32_register.c
-index 90b114fedc12c16220463a2764a797981a5f8a76..c6221e71876b5f81f77a7ec2b8215042d1fbb11c 100644
+index 90b114fedc12c16220463a2764a797981a5f8a76..e32cbe59d4fa1b15b56ed2dde54ae7b3e683c4b4 100644
 --- a/osdep/w32_register.c
 +++ b/osdep/w32_register.c
 @@ -32,8 +32,8 @@
@@ -1521,8 +1559,8 @@ index 90b114fedc12c16220463a2764a797981a5f8a76..c6221e71876b5f81f77a7ec2b8215042
      reg_add_str(log, root, KEY_MPV_UNINSTALL, L"DisplayIcon", icon_path);
 -    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"DisplayVersion", L"" VERSION);
 -    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"Version", L"" VERSION);
-+    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"DisplayVersion", L"1.0.0");
-+    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"Version", L"1.0.0");
++    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"DisplayVersion", L"1.0.1");
++    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"Version", L"1.0.1");
      reg_add_dwr(log, root, KEY_MPV_UNINSTALL, L"Language", 1033);
 -    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"UninstallString", L"mpv.exe --no-config --unregister");
 +    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"UninstallString", L"ZPLAY.exe --no-config --unregister");
@@ -1591,8 +1629,43 @@ index 90b114fedc12c16220463a2764a797981a5f8a76..c6221e71876b5f81f77a7ec2b8215042
  
      talloc_free(log);
  }
+diff --git a/player/configfiles.c b/player/configfiles.c
+index 46ad9cceadd00398a42d23a29e90da16014948f5..583c6769e5e24c6b2c9fc30c55dfe0d13daf6c4f 100644
+--- a/player/configfiles.c
++++ b/player/configfiles.c
+@@ -92,7 +92,7 @@ void mp_parse_cfgfiles(struct MPContext *mpctx)
+ 
+     load_all_cfgfiles(mpctx, NULL, "encoding-profiles.conf");
+ 
+-    load_all_cfgfiles(mpctx, section, "mpv.conf|config");
++    load_all_cfgfiles(mpctx, section, "zplay.conf");
+ 
+     if (encoding) {
+         m_config_set_profile(mpctx->mconfig, SECT_ENCODE, 0);
+@@ -131,7 +131,7 @@ static void mp_load_per_file_config(struct MPContext *mpctx)
+         const char *name = mp_basename(cfg);
+ 
+         bstr dir = mp_dirname(cfg);
+-        char *dircfg = mp_path_join_bstr(NULL, dir, bstr0("mpv.conf"));
++        char *dircfg = mp_path_join_bstr(NULL, dir, bstr0("zplay.conf"));
+         try_load_config(mpctx, dircfg, FILE_LOCAL_FLAGS, MSGL_INFO);
+         talloc_free(dircfg);
+ 
+diff --git a/player/lua/select.lua b/player/lua/select.lua
+index 78e3b5dd138f7b9b56c44994a6816687816e2fe6..a661ace241d3c9adcb475a512ed55b9f66fd5cac 100644
+--- a/player/lua/select.lua
++++ b/player/lua/select.lua
+@@ -737,7 +737,7 @@ local function edit_config_file(filename)
+ end
+ 
+ mp.add_key_binding(nil, "edit-config-file", function ()
+-    edit_config_file("mpv.conf")
++    edit_config_file("zplay.conf")
+ end)
+ 
+ mp.add_key_binding(nil, "edit-input-conf", function ()
 diff --git a/player/main.c b/player/main.c
-index 2fbb19d602ad57192bdfb8dca1ac7b8382108ca2..f300a0dd90570554ca76fc0a92e351e8588e854b 100644
+index 2fbb19d602ad57192bdfb8dca1ac7b8382108ca2..024b08f059b2e72655bed54da88c04026b91504c 100644
 --- a/player/main.c
 +++ b/player/main.c
 @@ -99,7 +99,7 @@ enum exit_reason {
@@ -1618,7 +1691,7 @@ index 2fbb19d602ad57192bdfb8dca1ac7b8382108ca2..f300a0dd90570554ca76fc0a92e351e8
  {
      int v = always ? MSGL_INFO : MSGL_V;
 -    mp_msg(log, v, "%s %s\n", mpv_version, mpv_copyright);
-+    mp_msg(log, v, "ZPLAY 1.0.0 (based on %s) %s\n", mpv_version, mpv_copyright);
++    mp_msg(log, v, "ZPLAY 1.0.1 (based on %s) %s\n", mpv_version, mpv_copyright);
      if (strcmp(mpv_builddate, "UNKNOWN"))
          mp_msg(log, v, " built on %s\n", mpv_builddate);
      mp_msg(log, v, "libplacebo version: %s\n", PL_VERSION);

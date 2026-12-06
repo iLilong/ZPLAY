@@ -8,6 +8,12 @@ on:
       - 'zplay-source.patch'
       - 'payload/**'
       - 'payload.sha256'
+      - 'prepare-release.py'
+      - 'migration-rules.json'
+      - 'release-overlay/**'
+      - 'installer/**'
+      - '.github/workflows/build-zplay-installer.yml'
+      - 'tests/**'
 permissions:
   contents: read
 concurrency:
@@ -75,13 +81,21 @@ jobs:
         run: |
           $exe=(Resolve-Path 'build-output/ZPLAY.exe').Path
           $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-          if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.0'){throw 'Wrong executable identity'}
+          if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.1'){throw 'Wrong executable identity'}
           $hash=(Get-FileHash $exe -Algorithm SHA256).Hash
           if($hash -ne (Get-Content 'build-output/ZPLAY.sha256').Trim()){throw 'SHA mismatch'}
           $p=Start-Process -FilePath (Resolve-Path 'build-output/ZPLAY.com').Path -ArgumentList '--no-config --version' -PassThru -NoNewWindow
           if(-not $p.WaitForExit(30000)){$p.Kill();throw 'Windows startup test timed out'}
           if($p.ExitCode -ne 0){throw "Windows startup failed: $($p.ExitCode)"}
-          "Native product: $($v.ProductName); OriginalFilename: $($v.OriginalFilename); Version: $($v.ProductVersion); SHA256: $hash; --no-config --version: PASS" | Set-Content -Encoding utf8 BUILD_VERIFICATION.txt
+          $proof=Join-Path $env:RUNNER_TEMP ('zplay-config-proof-'+[Guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path $proof | Out-Null
+          Set-Content -Encoding ascii (Join-Path $proof 'zplay.conf') -Value "[zplay-config-proof]`ntitle=ZPLAY_NATIVE_CONFIG_LOADED"
+          Set-Content -Encoding ascii (Join-Path $proof 'mpv.conf') -Value "[zplay-config-proof]`ntitle=LEGACY_CONFIG_LOADED"
+          $console=(Resolve-Path 'build-output/ZPLAY.com').Path
+          $output=(& $console "--config-dir=$proof" '--show-profile=zplay-config-proof' 2>&1 | Out-String)
+          Write-Host $output
+          if($LASTEXITCODE -ne 0 -or $output -notmatch 'ZPLAY_NATIVE_CONFIG_LOADED' -or $output -match 'LEGACY_CONFIG_LOADED'){throw 'Native zplay.conf selection test failed'}
+          "Native product: $($v.ProductName); OriginalFilename: $($v.OriginalFilename); Version: $($v.ProductVersion); SHA256: $hash; --no-config --version: PASS; native zplay.conf only: PASS" | Set-Content -Encoding utf8 BUILD_VERIFICATION.txt
       - name: Assemble approved installation package
         shell: pwsh
         run: |
@@ -95,12 +109,23 @@ jobs:
           $expected=((Get-Content payload.sha256).Trim() -split '\s+')[0]
           if((Get-FileHash setup.zip -Algorithm SHA256).Hash -ne $expected){throw 'Runtime installer payload checksum mismatch'}
           Expand-Archive setup.zip -DestinationPath release
+          python prepare-release.py release
+          if($LASTEXITCODE -ne 0){throw 'Approved payload update failed'}
+          if(-not(Test-Path release/config/zplay.conf) -or (Test-Path release/config/mpv.conf)){throw 'Incorrect configuration filename'}
+          python tests/check-release.py release
+          if($LASTEXITCODE -ne 0){throw 'Cumulative release checks failed'}
           Copy-Item build-output -Destination release -Recurse
           Copy-Item BUILD_VERIFICATION.txt -Destination release
           if(-not(Test-Path release/INSTALL_ZPLAY.cmd) -or -not(Test-Path release/config/scripts/modernz.lua) -or -not(Test-Path release/build-output/ZPLAY.exe)){throw 'Installer package incomplete'}
       - uses: actions/upload-artifact@v4
         with:
-          name: ZPLAY-1.0.0-Windows-x64
+          name: ZPLAY-1.0.1-Windows-x64
           path: release/
           if-no-files-found: error
           retention-days: 30
+  installer:
+    needs: windows-smoke-and-package
+    uses: ./.github/workflows/build-zplay-installer.yml
+    permissions:
+      contents: read
+      actions: read

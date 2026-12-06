@@ -1,13 +1,13 @@
-#define Version "1.0.0"
+#define Version "1.0.1"
 [Setup]
 AppId={{04A4A4E4-D486-4F99-AE59-2C553B592249}
 AppName=ZPLAY
 AppVersion={#Version}
 AppPublisher=ZPLAY
 AppPublisherURL=https://github.com/iLilong/ZPLAY
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion=1.0.1.0
 VersionInfoProductName=ZPLAY
-VersionInfoProductVersion=1.0.0
+VersionInfoProductVersion=1.0.1
 VersionInfoDescription=ZPLAY Windows Setup
 DefaultDirName={localappdata}\Programs\ZPLAY
 DisableDirPage=yes
@@ -53,6 +53,7 @@ Source: "..\release\explorer\*"; DestDir: "{app}\tools\explorer"; Flags: recurse
 Source: "..\release\optional\Thumbfast\*"; DestDir: "{app}\tools\optional\Thumbfast"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "..\release\INSTALL_ZPLAY_THUMBFAST.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "Configure-ZPLAY.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
+Source: "..\migration-rules.json"; DestDir: "{app}\tools"; Flags: ignoreversion
 [Icons]
 Name: "{userprograms}\ZPLAY"; Filename: "{app}\ZPLAY.exe"; WorkingDir: "{app}"
 Name: "{userdesktop}\ZPLAY"; Filename: "{app}\ZPLAY.exe"; WorkingDir: "{app}"; Tasks: desktopicon

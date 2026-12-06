@@ -1,15 +1,23 @@
-# ZPLAY 1.0.0 — private Windows build
+# ZPLAY 1.0.1 — standalone Windows x64
 
-This is a standalone GPL-licensed fork of mpv, pinned to upstream commit
-`b0841e8c4d156b8403dc1876c4cbd9011eb583f3` (v0.42.0).
-The source patch contains the native product-identity changes, approved icon,
-independent application/registry paths, and build modifications. Runtime
-installer payload is the approved Update 57 configuration and UI, not any
-personal MPV configuration, media files, or user history.
+Native ZPLAY now loads `zplay.conf` (including directory-specific config);
+the editor opens the new filename. The graphical installer migrates settings
+from the former ZPLAY config and updates only exact known defaults, with
+backups. Custom values, profiles and history are preserved.
 
-The GitHub Actions workflow clones the pinned engine, applies the patch,
-builds a Windows x64 executable, then checks product name, native executable
-metadata, SHA256 and startup on Windows. On success download the
-**ZPLAY-1.0.0-Windows-x64** workflow artifact, extract and run
-`INSTALL_ZPLAY.cmd`. Keep your old MPV until actual playback and migration
-have been tested on your computer. No Docker is needed on your computer.
+Default scalers: spline36 / bilinear / mitchell; interpolation remains off.
+Optional Action Detail (`Ctrl+Alt+Shift+M`) toggles a bounded local single-frame
+deblur approximation in the GPU renderer, without affecting source media.
+It is not AI reconstruction and can't recover erased detail. Visual effect and
+GPU cost need testing on the user's laptop.
+
+The cumulative release applies narrow transformations to the SHA-verified
+Update 57 runtime payload; all other UI, input and scripts remain unchanged.
+The pinned GPL engine is mpv v0.42.0, commit
+`b0841e8c4d156b8403dc1876c4cbd9011eb583f3`.
+
+The single workflow compiles the native engine, proves that only zplay.conf is
+loaded, verifies the package, and then builds/tests the graphical setup as a
+standard Windows user. After all checks pass, download artifact
+**ZPLAY-1.0.1-Setup-x64**, extract, and run **ZPLAY_Setup.exe** normally.
+No Docker or MPV installation required on your computer.

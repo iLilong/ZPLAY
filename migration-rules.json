@@ -1,0 +1,32 @@
+[
+  {
+    "path": "zplay.conf",
+    "from": "# --- DEFAULT: MAXIMUM LOW PICTURE QUALITY / MINIMUM GPU RENDERING LOAD ---",
+    "to": "# --- DEFAULT: LIGHTWEIGHT DETAIL SCALING / LOW GPU RENDERING LOAD ---"
+  },
+  {
+    "path": "zplay.conf",
+    "from": "# Fast hardware filtering for all video scaling; no optional picture effects.\nscale=bilinear\ncscale=bilinear\ndscale=bilinear",
+    "to": "# Sharper scaling for text and fine detail; no optional picture effects.\nscale=spline36\ncscale=bilinear\ndscale=mitchell"
+  },
+  {
+    "path": "input.conf",
+    "from": "Edit mpv.conf in Windows default text editor",
+    "to": "Edit zplay.conf in Windows default text editor"
+  },
+  {
+    "path": "menu.conf",
+    "from": "Edit mpv.conf in editor",
+    "to": "Edit zplay.conf in editor"
+  },
+  {
+    "path": "menu.conf",
+    "from": "        Clear Action\tapply-profile \"Motion - Clear Action\"",
+    "to": "        Clear Action\tapply-profile \"Motion - Clear Action\"\n        Action Detail (deblur approximation)\tscript-message-to action_detail toggle"
+  },
+  {
+    "path": "scripts/cinema_menu.lua",
+    "from": "  profile('Clear Action (no blending)','Motion - Clear Action'),",
+    "to": "  profile('Clear Action (no blending)','Motion - Clear Action'),\n  cmd('Action Detail (deblur approximation)','script-message-to action_detail toggle'),"
+  }
+]

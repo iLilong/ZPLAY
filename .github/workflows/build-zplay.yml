@@ -17,6 +17,7 @@ on:
       - 'candidate/**'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: zplay-windows-build
   cancel-in-progress: false
@@ -28,7 +29,37 @@ jobs:
       image: ghcr.io/btbn/ffmpeg-builds/win64-gpl@sha256:888d998d2eefb03ee924e120bd1c1f5061037037266309fbe71d854de2b630d6
     steps:
       - uses: actions/checkout@v4
+      - name: Check whether the verified native binary can be reused
+        id: reuse
+        shell: bash
+        run: |
+          if [ "$(git hash-object zplay-source.patch)" = a37892e3d631bc7116c3125cfce2c56a319a796e ]; then
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Recover native artifact from successful compilation in run 49058448159
+        id: reuse_download
+        if: steps.reuse.outputs.eligible == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ZPLAY-native-build
+          run-id: 49058448159
+          github-token: ${{ github.token }}
+          path: build-output
+      - name: Verify recovered native artifact
+        if: steps.reuse_download.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s build-output/ZPLAY.exe
+          test -s build-output/ZPLAY.com
+          test "$(cat build-output/upstream-commit.txt)" = b0841e8c4d156b8403dc1876c4cbd9011eb583f3
+          (cd build-output && printf '%s  ZPLAY.exe\n' "$(cat ZPLAY.sha256)" | sha256sum -c -)
+          echo 'Verified native artifact recovered; recompilation unnecessary.'
       - name: Verify compiler and Wine before expensive dependency builds
+        if: steps.reuse_download.outcome != 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -42,6 +73,7 @@ jobs:
           timeout 180s wine "$WINEPREFIX/zplay-preflight.exe"
           echo "Windows compiler execution preflight passed."
       - name: Fetch pinned GPL engine and apply ZPLAY source changes
+        if: steps.reuse_download.outcome != 'success'
         shell: bash
         run: |
           git clone --no-checkout --depth 1 --branch v0.42.0 https://github.com/mpv-player/mpv.git source
@@ -50,6 +82,7 @@ jobs:
           git -C source apply --check "$PWD/zplay-source.patch"
           git -C source apply "$PWD/zplay-source.patch"
       - name: Compile native ZPLAY
+        if: steps.reuse_download.outcome != 'success'
         shell: bash
         working-directory: source
         run: |

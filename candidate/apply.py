@@ -47,4 +47,32 @@ def apply_to_release(release):
     manifest,_,tests=bundle()
     (release/"candidate-manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     td=ROOT/"generated-tests";td.mkdir(exist_ok=True)
+    # Windows FFmpeg DASH muxer must receive a relative manifest path in its
+    # own working directory. Keep the test real; preflight its served fragments.
+    fixture=tests["test-services.py"].decode("utf-8")
+    old=",'-seg_duration','1',dash/'test.mpd'])"
+    new=",'-seg_duration','1','-init_seg_name','init-stream$RepresentationID$.m4s','-media_seg_name','chunk-stream$RepresentationID$-$Number%05d$.m4s','test.mpd'],cwd=dash)"
+    assert fixture.count(old)==1, "Unexpected DASH fixture baseline"
+    fixture=fixture.replace(old,new)
+    old="        # Worker locates yt-dlp under per-user Programs/ZPLAY. Create a fixture install."
+    new="""        # Fail early with the exact missing fixture path rather than mistaking
+        # a broken test server for a downloader regression.
+        names=['test.mpd','init-stream0.m4s','init-stream1.m4s','chunk-stream0-00001.m4s','chunk-stream1-00001.m4s']
+        print('DASH fixture files:', sorted(p.name for p in dash.iterdir()),flush=True)
+        for name in names:
+            assert (dash/name).is_file(), f'Missing DASH fixture: {name}'
+            with request(f'http://127.0.0.1:{http.server_address[1]}/{name}') as response:
+                assert response.status==200 and response.read(),name
+        # Worker locates yt-dlp under per-user Programs/ZPLAY. Create a fixture install."""
+    assert fixture.count(old)==1
+    fixture=fixture.replace(old,new)
+    old="        merged=out/'merged.mkv';assert merged.is_file()"
+    new="""        merged=out/'merged.mkv'
+        if not merged.is_file():
+            for suffix in ('.stdout','.stderr'):
+                log=pathlib.Path(str(request_file)+suffix)
+                if log.exists():print(log.read_text(encoding='utf-8',errors='replace')[-12000:],flush=True)
+            raise AssertionError('Download worker did not create merged.mkv')"""
+    assert fixture.count(old)==1
+    tests["test-services.py"]=fixture.replace(old,new).encode("utf-8")
     for k,v in tests.items():(td/k).write_bytes(v)

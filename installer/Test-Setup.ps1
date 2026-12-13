@@ -46,8 +46,10 @@ volume=37
  Assert (Test-Path (Join-Path $root 'yt-dlp.exe')) 'Streaming resolver missing'
  Assert (Test-Path (Join-Path $root 'deno.exe')) 'JavaScript runtime missing'
  Assert ((Get-Content -LiteralPath (Join-Path $cfg 'input.conf') -Raw) -match 'online_video open') 'Online video shortcut missing'
- Assert ((Get-Content -LiteralPath (Join-Path $cfg 'scripts\media_library.lua') -Raw) -match 'Online video') 'Home link missing'
- Assert ((Get-Content -LiteralPath (Join-Path $cfg 'scripts\cinema_menu.lua') -Raw) -match 'Online video / quality') 'Quality menu missing'
+ Assert ((Get-Content -LiteralPath (Join-Path $cfg 'scripts\media_library.lua') -Raw) -match 'Online Video') 'Home link missing'
+ Assert ((Get-Content -LiteralPath (Join-Path $cfg 'scripts\cinema_menu.lua') -Raw) -match 'zplay_panels') 'Unified controls missing'
+ foreach($name in @('ffmpeg.exe','ffprobe.exe','rclone.exe')){Assert (Test-Path (Join-Path $root $name)) "Missing component: $name"}
+ foreach($name in @('zplay_panels.lua','zplay_mode.lua','zplay_services.lua','zplay_storage.lua')){Assert (Test-Path (Join-Path $cfg ('scripts\'+$name))) "Missing candidate script: $name"}
  Assert (Test-Path (Join-Path $cfg 'shaders\ActionDetail.glsl')) 'Action Detail shader missing'
  Assert (-not(Test-Path (Join-Path $cfg 'mpv.conf'))) 'Former config name remains active'
  $current=Join-Path $cfg 'zplay.conf'
@@ -55,10 +57,10 @@ volume=37
  $content=Get-Content -LiteralPath $current -Raw
  Assert ($content -match '(?m)^volume=37\s*$') 'Custom setting was lost'
  Assert ($content -match '(?m)^scale=spline36\s*$' -and $content -match '(?m)^dscale=mitchell\s*$') 'Known scaling defaults were not upgraded'
- $backup=Get-ChildItem $cfg -Filter 'zplay.conf.pre-1.0.2-*.bak' | Select-Object -First 1
+ $backup=Get-ChildItem $cfg -Filter 'zplay.conf.pre-1.0.3-*.bak' | Where-Object {(Get-FileHash $_.FullName).Hash -eq $legacyHash} | Select-Object -First 1
  Assert ($null -ne $backup -and (Get-FileHash $backup.FullName).Hash -eq $legacyHash) 'Original config not preserved byte-for-byte'
- Assert ((Get-Content -LiteralPath (Join-Path $cfg 'menu.conf') -Raw) -match 'Edit zplay.conf in editor') 'Config editor label not migrated'
- Assert ((Get-Content -LiteralPath (Join-Path $cfg 'menu.conf') -Raw) -match 'Action Detail') 'Action Detail menu missing' 
+ Assert ((Get-Content -LiteralPath (Join-Path $cfg 'menu.conf') -Raw) -match 'Config Editor') 'Config editor label not migrated'
+ Assert ((Get-Content -LiteralPath (Join-Path $cfg 'scripts\cinema_menu.lua') -Raw) -match 'Action Detail') 'Action Detail engine access missing' 
  Assert ((Get-Content (Join-Path $cfg 'cinema_ui_overrides.conf')) -eq 'existing-settings') 'Existing settings changed'
  Assert ((Get-Content (Join-Path $cfg 'test-playlist.txt')) -eq 'my playlist') 'Playlist migration failed'
  Assert ((Get-Content (Join-Path $state 'watch_history.jsonl')) -eq 'saved-history') 'History migration failed'
@@ -80,6 +82,7 @@ volume=37
  Assert (-not(Test-Path (Join-Path $root 'ZPLAY.exe'))) 'Uninstall failed to remove executable'
  Assert (-not(Test-Path (Join-Path $root 'yt-dlp.exe'))) 'Uninstall failed to remove streaming resolver'
  Assert (-not(Test-Path (Join-Path $root 'deno.exe'))) 'Uninstall failed to remove JavaScript runtime'
+ foreach($name in @('ffmpeg.exe','ffprobe.exe','rclone.exe')){Assert (-not(Test-Path (Join-Path $root $name))) "Uninstall failed to remove $name"}
  Assert (Test-Path (Join-Path $cfg 'zplay.conf')) 'Uninstall removed configuration'
  Assert (Test-Path (Join-Path $state 'watch_history.jsonl')) 'Uninstall removed history'
  Assert ((Get-FileHash (Join-Path $old 'mpv.conf')).Hash -eq $oldHash) 'Uninstall changed original MPV'

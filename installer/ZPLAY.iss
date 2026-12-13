@@ -1,13 +1,13 @@
-#define Version "1.0.2"
+#define Version "1.0.3"
 [Setup]
 AppId={{04A4A4E4-D486-4F99-AE59-2C553B592249}
 AppName=ZPLAY
 AppVersion={#Version}
 AppPublisher=ZPLAY
 AppPublisherURL=https://github.com/iLilong/ZPLAY
-VersionInfoVersion=1.0.2.0
+VersionInfoVersion=1.0.3.0
 VersionInfoProductName=ZPLAY
-VersionInfoProductVersion=1.0.2
+VersionInfoProductVersion=1.0.3
 VersionInfoDescription=ZPLAY Windows Setup
 DefaultDirName={localappdata}\Programs\ZPLAY
 DisableDirPage=yes
@@ -59,6 +59,13 @@ Source: "..\release\optional\Thumbfast\*"; DestDir: "{app}\tools\optional\Thumbf
 Source: "..\release\INSTALL_ZPLAY_THUMBFAST.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "Configure-ZPLAY.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "..\migration-rules.json"; DestDir: "{app}\tools"; Flags: ignoreversion
+Source: "..\release\build-output\ffmpeg.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\release\build-output\ffprobe.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\release\build-output\rclone.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\release\build-output\FFmpeg-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\release\build-output\rclone-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\release\build-output\EXTRA_COMPONENTS.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\release\candidate-manifest.json"; DestDir: "{app}\tools"; Flags: ignoreversion
 [Icons]
 Name: "{userprograms}\ZPLAY"; Filename: "{app}\ZPLAY.exe"; WorkingDir: "{app}"
 Name: "{userdesktop}\ZPLAY"; Filename: "{app}\ZPLAY.exe"; WorkingDir: "{app}"; Tasks: desktopicon

@@ -1,4 +1,4 @@
-# ZPLAY 1.0.2 — standalone Windows x64
+# ZPLAY 1.0.3 — standalone Windows x64
 
 Native ZPLAY now loads `zplay.conf` (including directory-specific config);
 the editor opens the new filename. The graphical installer migrates settings
@@ -29,5 +29,7 @@ The pinned GPL engine is mpv v0.42.0, commit
 The single workflow compiles the native engine, proves that only zplay.conf is
 loaded, verifies the package, and then builds/tests the graphical setup as a
 standard Windows user. After all checks pass, download artifact
-**ZPLAY-1.0.2-Setup-x64**, extract, and run **ZPLAY_Setup.exe** normally.
+**ZPLAY-1.0.3-Setup-x64**, extract, and run **ZPLAY_Setup.exe** normally.
 No Docker or MPV installation required on your computer.
+
+1.0.3 candidate source archive is checksum-bound in candidate/apply.py. The Windows package gate runs synthetic-media downloads and authenticated WebDAV browsing, with real FFmpeg, yt-dlp, rclone and ZPLAY. The installer must pass its standard-user checks before release. The 1.0.2 stable branch is preserved; no claim of universal provider authentication or every-site support.

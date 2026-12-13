@@ -27,6 +27,10 @@ with zipfile.ZipFile(baseline) as z:
 for item in (root/"release-overlay/config").rglob("*"):
     if item.is_file():
         expected[str(item.relative_to(root/"release-overlay")).replace("\\","/")]=item.read_bytes()
+import importlib.util
+spec=importlib.util.spec_from_file_location("candidate_apply",root/"candidate/apply.py")
+candidate=importlib.util.module_from_spec(spec);spec.loader.exec_module(candidate)
+expected=candidate.overlay(expected)
 actual={p.relative_to(release).as_posix():p.read_bytes()
         for p in (release/"config").rglob("*") if p.is_file()}
 assert actual.keys()==expected.keys(), (actual.keys()-expected.keys(),expected.keys()-actual.keys())

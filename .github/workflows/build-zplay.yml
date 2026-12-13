@@ -2,7 +2,7 @@ name: Build ZPLAY Windows x64
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, release/zplay-1.0.3]
     paths:
       - '.github/workflows/build-zplay.yml'
       - 'zplay-source.patch'
@@ -14,6 +14,7 @@ on:
       - 'installer/**'
       - '.github/workflows/build-zplay-installer.yml'
       - 'tests/**'
+      - 'candidate/**'
 permissions:
   contents: read
 concurrency:
@@ -69,7 +70,7 @@ jobs:
   windows-smoke-and-package:
     runs-on: windows-latest
     needs: build
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -81,7 +82,7 @@ jobs:
         run: |
           $exe=(Resolve-Path 'build-output/ZPLAY.exe').Path
           $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-          if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.2'){throw 'Wrong executable identity'}
+          if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.3'){throw 'Wrong executable identity'}
           $hash=(Get-FileHash $exe -Algorithm SHA256).Hash
           if($hash -ne (Get-Content 'build-output/ZPLAY.sha256').Trim()){throw 'SHA mismatch'}
           $p=Start-Process -FilePath (Resolve-Path 'build-output/ZPLAY.com').Path -ArgumentList '--no-config --version' -PassThru -NoNewWindow
@@ -108,6 +109,10 @@ jobs:
         run: |
           & ./installer/Fetch-StreamingComponents.ps1 -OutputDir build-output
           Add-Content BUILD_VERIFICATION.txt 'Online launcher state tests: PASS; pinned yt-dlp/Deno version and site-extractor checks: PASS. Real-site playback and GUI visual verification still required.'
+      - name: Fetch pinned downloader and storage engines
+        shell: pwsh
+        run: |
+          & ./installer/Fetch-ExtraComponents.ps1 -OutputDir build-output
       - name: Assemble approved installation package
         shell: pwsh
         run: |
@@ -129,9 +134,21 @@ jobs:
           Copy-Item build-output -Destination release -Recurse
           Copy-Item BUILD_VERIFICATION.txt -Destination release
           if(-not(Test-Path release/INSTALL_ZPLAY.cmd) -or -not(Test-Path release/config/scripts/modernz.lua) -or -not(Test-Path release/build-output/ZPLAY.exe)){throw 'Installer package incomplete'}
+      - name: Verify cumulative runtime state transitions and actual media services
+        shell: pwsh
+        run: |
+          $console=(Resolve-Path 'build-output/ZPLAY.com').Path
+          foreach($script in @('candidate/generated-tests/test-candidate.lua','tests/test-online-candidate.lua')){
+            $proc=Start-Process -FilePath $console -ArgumentList "--no-config --vo=null --ao=null --idle=yes --script=$script" -PassThru -NoNewWindow
+            if(-not $proc.WaitForExit(45000)){$proc.Kill();throw "Test timed out: $script"}
+            if($proc.ExitCode -ne 0){throw "State transition test failed: $script"}
+          }
+          python candidate/generated-tests/test-services.py
+          if($LASTEXITCODE -ne 0){throw 'Real Windows media service integration failed'}
+          Add-Content release/BUILD_VERIFICATION.txt 'Candidate state tests and synthetic authenticated WebDAV browsing/range streaming plus real separate-stream download fixture passed. Individual provider accounts and visual compatibility remain unverified.'
       - uses: actions/upload-artifact@v4
         with:
-          name: ZPLAY-1.0.2-Windows-x64
+          name: ZPLAY-1.0.3-Windows-x64
           path: release/
           if-no-files-found: error
           retention-days: 30

@@ -99,55 +99,7 @@ function Apply-CandidateUpdates {
  if($manifest.release -ne '1.0.3'){throw 'Invalid candidate manifest'}
  $plan=@()
  foreach($e in $manifest.files){
-  if($e.path -notmatch '^(scripts/[A-Za-z0-9_.-]+\.lua|script-opts/[A-Za-z0-9_.-]+\.(lua|ps1)|input\.conf|menu\.conf) Custom settings preserved; recognised defaults may be upgraded.'
-  $exe=Join-Path $InstallDir 'ZPLAY.exe'
-  $hash=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
-  if($hash -ne (Get-Content -LiteralPath (Join-Path $InstallDir 'ZPLAY.sha256')).Trim()){throw 'ZPLAY executable checksum mismatch.'}
-  $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-  if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.3'){throw 'Incorrect ZPLAY executable metadata.'}
-  $p=Start-Process -FilePath (Join-Path $InstallDir 'ZPLAY.com') -ArgumentList '--no-config --version' -WorkingDirectory $InstallDir -PassThru -WindowStyle Hidden
-  if(-not $p.WaitForExit(30000)){$p.Kill();throw 'Native startup timed out.'}
-  if($p.ExitCode -ne 0){throw "Native startup failed: $($p.ExitCode)"}
-  Safe-Directory $cfg
-  Safe-Directory $state
-  Migrate-ConfigName
-  $thumb=Join-Path $cfg 'script-opts\thumbfast.conf'
-  $thumbExisting=Test-Path -LiteralPath $thumb
-  # User-selected migration first recovers only prior override files.
-  # Shipped defaults then take priority over old MPV's known script/config versions.
-  if($Migrate -and (Test-Path -LiteralPath $old -PathType Container)){
-    $source=Get-Item -LiteralPath $old -Force
-    if($source.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Original MPV config is a link; use a manual migration.'}
-    Safe-Directory (Join-Path $cfg 'script-opts')
-    foreach($rel in @('cinema_ui_overrides.conf','script-opts\thumbfast.conf')){
-      $from=Join-Path $old $rel
-      if(Test-Path -LiteralPath $from -PathType Leaf){Copy-MissingFile $from (Join-Path $cfg $rel)}
-    }
-  }
-  Copy-MissingTree $defaults $cfg -SkipLegacyConfig
-  if($Migrate -and (Test-Path -LiteralPath $old -PathType Container)){
-    Copy-MissingTree $old $cfg -SkipLegacyConfig
-    if(Test-Path -LiteralPath $oldState -PathType Container){
-      foreach($name in @('watch_later','watch_history.jsonl','command_history.txt')){
-        $from=Join-Path $oldState $name
-        $dest=Join-Path $state $name
-        if(Test-Path -LiteralPath $from -PathType Container){Copy-MissingTree $from $dest}
-        elseif(Test-Path -LiteralPath $from -PathType Leaf){Copy-MissingFile $from $dest}
-      }
-    }
-  }
-  Apply-KnownUpdates
-  Apply-CandidateUpdates
-  # Change only the newly installed/imported thumbnail configuration.
-  if(-not $thumbExisting){
-    $text=[IO.File]::ReadAllText($thumb)
-    $text=[regex]::Replace($text,'(?im)^\s*mpv_path\s*=.*(?:\r?\n|$)','')
-    [IO.File]::WriteAllText($thumb,$text.TrimEnd()+"`r`nmpv_path="+$exe+"`r`n",[Text.UTF8Encoding]::new($false))
-  }
-  Write-Log 'Native startup, SHA256 and non-overwriting configuration setup passed.'
-  exit 0
-}catch{Write-Log ("ERROR: "+$_.Exception.Message);exit 1}
-){throw 'Invalid update path'}
+  if($e.path -notmatch '^(scripts/[A-Za-z0-9_.-]+\.lua|script-opts/[A-Za-z0-9_.-]+\.(lua|ps1)|input\.conf|menu\.conf)$'){throw 'Invalid update path'}
   $rel=$e.path.Replace('/','\');$target=Join-Path $cfg $rel;$src=Join-Path $defaults $rel
   if((Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash -ne $e.sha256){throw "Candidate checksum mismatch: $rel"}
   Safe-Directory ([IO.Path]::GetDirectoryName($target))
@@ -172,54 +124,7 @@ function Apply-CandidateUpdates {
   $style=[ordered]@{'osd-font'='"Montserrat Thin"';'osd-font-size'='32';'osd-bold'='no';'osd-border-size'='0';'osd-shadow-offset'='0';'sub-font'='"Montserrat Thin"';'sub-font-size'='32';'sub-scale-by-window'='no';'sub-scale'='1';'sub-bold'='no';'sub-border-size'='0.35';'sub-shadow-offset'='0';'sub-color'='"#FFF5EFDB"';'sub-ass-override'='strip';'secondary-sub-ass-override'='strip'}
   foreach($k in $style.Keys){$main=[regex]::Replace($main,('(?im)^[ \t]*'+[regex]::Escape($k)+'[ \t]*=.*(?:\r?\n|$)'),'')}
   $nl=[Environment]::NewLine
-  $main=([regex]::Replace($main,'(?m)^# ZPLAY 1\.0\.3(?: preview -)? unified typography\s* Custom settings preserved; recognised defaults may be upgraded.'
-  $exe=Join-Path $InstallDir 'ZPLAY.exe'
-  $hash=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
-  if($hash -ne (Get-Content -LiteralPath (Join-Path $InstallDir 'ZPLAY.sha256')).Trim()){throw 'ZPLAY executable checksum mismatch.'}
-  $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-  if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.3'){throw 'Incorrect ZPLAY executable metadata.'}
-  $p=Start-Process -FilePath (Join-Path $InstallDir 'ZPLAY.com') -ArgumentList '--no-config --version' -WorkingDirectory $InstallDir -PassThru -WindowStyle Hidden
-  if(-not $p.WaitForExit(30000)){$p.Kill();throw 'Native startup timed out.'}
-  if($p.ExitCode -ne 0){throw "Native startup failed: $($p.ExitCode)"}
-  Safe-Directory $cfg
-  Safe-Directory $state
-  Migrate-ConfigName
-  $thumb=Join-Path $cfg 'script-opts\thumbfast.conf'
-  $thumbExisting=Test-Path -LiteralPath $thumb
-  # User-selected migration first recovers only prior override files.
-  # Shipped defaults then take priority over old MPV's known script/config versions.
-  if($Migrate -and (Test-Path -LiteralPath $old -PathType Container)){
-    $source=Get-Item -LiteralPath $old -Force
-    if($source.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Original MPV config is a link; use a manual migration.'}
-    Safe-Directory (Join-Path $cfg 'script-opts')
-    foreach($rel in @('cinema_ui_overrides.conf','script-opts\thumbfast.conf')){
-      $from=Join-Path $old $rel
-      if(Test-Path -LiteralPath $from -PathType Leaf){Copy-MissingFile $from (Join-Path $cfg $rel)}
-    }
-  }
-  Copy-MissingTree $defaults $cfg -SkipLegacyConfig
-  if($Migrate -and (Test-Path -LiteralPath $old -PathType Container)){
-    Copy-MissingTree $old $cfg -SkipLegacyConfig
-    if(Test-Path -LiteralPath $oldState -PathType Container){
-      foreach($name in @('watch_later','watch_history.jsonl','command_history.txt')){
-        $from=Join-Path $oldState $name
-        $dest=Join-Path $state $name
-        if(Test-Path -LiteralPath $from -PathType Container){Copy-MissingTree $from $dest}
-        elseif(Test-Path -LiteralPath $from -PathType Leaf){Copy-MissingFile $from $dest}
-      }
-    }
-  }
-  Apply-KnownUpdates
-  # Change only the newly installed/imported thumbnail configuration.
-  if(-not $thumbExisting){
-    $text=[IO.File]::ReadAllText($thumb)
-    $text=[regex]::Replace($text,'(?im)^\s*mpv_path\s*=.*(?:\r?\n|$)','')
-    [IO.File]::WriteAllText($thumb,$text.TrimEnd()+"`r`nmpv_path="+$exe+"`r`n",[Text.UTF8Encoding]::new($false))
-  }
-  Write-Log 'Native startup, SHA256 and non-overwriting configuration setup passed.'
-  exit 0
-}catch{Write-Log ("ERROR: "+$_.Exception.Message);exit 1}
-,'')).TrimEnd()+$nl+$nl+'# ZPLAY 1.0.3 unified typography'+$nl
+  $main=([regex]::Replace($main,'(?m)^# ZPLAY 1\.0\.3(?: preview -)? unified typography\s*$','')).TrimEnd()+$nl+$nl+'# ZPLAY 1.0.3 unified typography'+$nl
   foreach($k in $style.Keys){$main+=$k+'='+$style[$k]+$nl}
   Write-CandidateFile $target ([Text.UTF8Encoding]::new($false).GetBytes($main+$nl+$tail))
   [IO.File]::WriteAllText($marker,'1.0.3')
@@ -264,6 +169,7 @@ try {
     }
   }
   Apply-KnownUpdates
+  Apply-CandidateUpdates
   # Change only the newly installed/imported thumbnail configuration.
   if(-not $thumbExisting){
     $text=[IO.File]::ReadAllText($thumb)

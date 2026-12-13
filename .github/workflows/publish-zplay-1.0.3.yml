@@ -1,0 +1,68 @@
+name: Publish ZPLAY 1.0.3 release
+on:
+  push:
+    branches: [release/zplay-1.0.3]
+    paths: ['.github/workflows/publish-zplay-1.0.3.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: publish-zplay-1.0.3
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Verify successful build and download exact installer archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          sha=c3097bdb474f03d2162d3554a8ded9734db7cb0c
+          gh api "repos/$repo/actions/runs/49060963934" | jq -e --arg sha "$sha" '.status=="completed" and .conclusion=="success" and .head_sha==$sha'
+          gh api "repos/$repo/actions/artifacts/16654380089" | jq -e '.expired==false and .name=="ZPLAY-1.0.3-Setup-x64" and .workflow_run.id==49060963934'
+          curl --fail --silent --show-error --location --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$repo/actions/artifacts/16654380089/zip" -o installer.zip
+          printf '%s  installer.zip\n' a044b09c30ab4cfcb4e79ac40f90086108cda1f5ddaebc3a3093e3a753d93b5e | sha256sum -c -
+          mkdir verified
+          unzip -q installer.zip -d verified
+          cd verified
+          test -s ZPLAY_Setup.exe
+          test -s ZPLAY_Setup.sha256
+          expected=$(awk 'NR==1 {gsub(/\r/,"",$1);print $1}' ZPLAY_Setup.sha256)
+          [[ "$expected" =~ ^[0-9a-fA-F]{64}$ ]]
+          printf '%s  ZPLAY_Setup.exe\n' "$expected" | sha256sum -c -
+          mv ZPLAY_Setup.exe ZPLAY_1.0.3_Setup.exe
+          sha256sum ZPLAY_1.0.3_Setup.exe > ZPLAY_1.0.3_Setup.sha256
+      - name: Publish verified Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          if gh release view v1.0.3 --repo "$repo" >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to overwrite assets.'
+            exit 1
+          fi
+          cat > notes.md <<'NOTES'
+          ## ZPLAY 1.0.3 — Windows x64
+
+          - Redesigned Home / Media Hub, PC and TV mode selection.
+          - Unified Video and Audio controls, Vivid / Standard / Cinema / Professional picture presets.
+          - Midnight-blue theme, Montserrat Thin typography, minimalist playback controls, full-width floating seekbar and five-icon More menu.
+          - Online video resolution selection, download manager with separate video/audio merging via FFmpeg, and storage connection and browsing via rclone.
+          - Existing configuration, history and playlists preserved by the tested migration path. No original MPV installation or Docker required.
+
+          **Installation:** Close ZPLAY, download and run ZPLAY_1.0.3_Setup.exe normally (not as administrator). No need to uninstall 1.0.2 first. Keep a backup of custom configuration.
+
+          **Verification:** [GitHub build #7](https://github.com/iLilong/ZPLAY/actions/runs/49060963934) passed native startup, runtime state tests, actual synthetic DASH downloads and FFmpeg muxing, authenticated WebDAV browsing and playback, standard-user installation, migration, repair and uninstall. The attached SHA256 checksum covers the installer executable.
+
+          **Limitations:** Physical PC/TV visual verification, individual cloud-provider sign-ins and real-site playback compatibility remain unverified. Source availability, authorization and DRM restrictions apply. Customized scripts may require manual migration. Native player is based on GPL-licensed mpv; source patch and pinned upstream revision are included in the source archive. Bundled components retain their respective licenses.
+          NOTES
+          gh release create v1.0.3 verified/ZPLAY_1.0.3_Setup.exe verified/ZPLAY_1.0.3_Setup.sha256 --repo "$repo" --target c3097bdb474f03d2162d3554a8ded9734db7cb0c --title 'ZPLAY 1.0.3 — Windows x64' --notes-file notes.md --draft
+          gh release edit v1.0.3 --repo "$repo" --draft=false
+          gh release view v1.0.3 --repo "$repo" --json url,tagName,isDraft,assets

@@ -1,0 +1,89 @@
+name: Verify ZPLAY 1.0.4 UI update
+on:
+  push:
+    branches: [release/zplay-1.0.4]
+    paths: ['candidate104/**', '.github/workflows/verify-zplay-1.0.4.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and extract source update
+        shell: pwsh
+        run: |
+          $zip='candidate104/ZPLAY_1.0.4_UI_Update.zip'
+          if((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne '3d2ae623525153d226d63f3c7233d34981aaf8bdef586a3789d4dfa64f342fe0'){throw 'Update checksum mismatch'}
+          Expand-Archive -LiteralPath $zip -DestinationPath ui-update
+          foreach($f in Get-ChildItem ui-update -Recurse -Filter '*.ps1'){
+            $tokens=$null;$errors=$null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName,[ref]$tokens,[ref]$errors)|Out-Null
+            if($errors){$errors|Format-List|Out-String|Write-Host;throw "PowerShell syntax error: $f"}
+          }
+      - name: Download exact verified 1.0.3 Windows package
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49060963934
+          name: ZPLAY-1.0.3-Windows-x64
+          path: ui-update/release
+      - name: Test playlist and slider interactions in native Lua
+        shell: pwsh
+        working-directory: ui-update
+        run: |
+          $exe=(Resolve-Path 'release/build-output/ZPLAY.exe').Path
+          if((Get-FileHash $exe -Algorithm SHA256).Hash -ne (Get-Content release/build-output/ZPLAY.sha256).Trim()){throw 'Base executable checksum mismatch'}
+          $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+          if($v.ProductName -ne 'ZPLAY' -or $v.ProductVersion -ne '1.0.3'){throw 'Wrong base version'}
+          $p=Start-Process -FilePath (Resolve-Path 'release/build-output/ZPLAY.com').Path -ArgumentList '--no-config --idle=yes --vo=null --ao=null --script=tests/native-test104.lua' -NoNewWindow -PassThru
+          if(-not $p.WaitForExit(45000)){$p.Kill();throw 'Native test timeout'}
+          if($p.ExitCode -ne 0){throw 'Native Lua state tests failed'}
+      - name: Verify migration, actual local thumbnail extraction, and rollback
+        shell: pwsh
+        working-directory: ui-update
+        run: |
+          $ErrorActionPreference='Stop'
+          $here=$PWD.Path
+          $fixture=Join-Path $env:RUNNER_TEMP ('zplay104-'+[Guid]::NewGuid().ToString('N'))
+          $env:APPDATA=Join-Path $fixture 'Roaming'
+          $env:LOCALAPPDATA=Join-Path $fixture 'Local'
+          $cfg=Join-Path $env:APPDATA ZPLAY
+          $app=Join-Path $env:LOCALAPPDATA 'Programs/ZPLAY'
+          New-Item -ItemType Directory -Force -Path $env:APPDATA,$app|Out-Null
+          Copy-Item -LiteralPath 'release/config' -Destination $cfg -Recurse
+          foreach($name in @('ZPLAY.exe','ffmpeg.exe')){Copy-Item -LiteralPath (Join-Path 'release/build-output' $name) -Destination $app}
+          $conf=Join-Path $cfg 'zplay.conf'
+          $orig=[IO.File]::ReadAllText($conf)
+          [IO.File]::WriteAllText($conf,('# test custom setting preserved'+[Environment]::NewLine+$orig))
+          $manifest=Get-Content 104-manifest.json -Raw|ConvertFrom-Json
+          $before=@{}
+          foreach($rel in @($manifest.files|ForEach-Object{$_.path})+@('zplay.conf')){$before[$rel]=(Get-FileHash (Join-Path $cfg $rel)).Hash}
+          & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$here/Update-ZPLAY.ps1"
+          if($LASTEXITCODE -ne 0){throw 'Configuration update failed'}
+          foreach($e in $manifest.files){if((Get-FileHash (Join-Path $cfg $e.path)).Hash -ne $e.sha256){throw "Wrong installed payload: $($e.path)"}}
+          $content=[IO.File]::ReadAllText($conf)
+          foreach($p in $manifest.subtitle.PSObject.Properties){if(-not $content.Contains($p.Name+'='+$p.Value)){throw "Missing subtitle setting: $($p.Name)"}}
+          if(-not $content.Contains('# test custom setting preserved')){throw 'Existing config lost'}
+          $video=Join-Path $fixture 'local sample.mkv'
+          & (Join-Path $app 'ffmpeg.exe') -nostdin -v error -f lavfi -i 'testsrc2=size=320x180:rate=10' -t 2 -c:v mpeg4 -y $video
+          if($LASTEXITCODE -ne 0){throw 'Could not generate local fixture'}
+          $thumb=Join-Path $fixture 'sample.bgra'
+          & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $cfg 'script-opts/gallery_thumbnail.ps1') -MediaPath $video -OutputPath $thumb -Width 320 -Height 180
+          if($LASTEXITCODE -ne 0 -or -not(Test-Path $thumb) -or (Get-Item $thumb).Length -ne 230400){throw 'Actual Windows thumbnail extraction failed'}
+          & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$here/Update-ZPLAY.ps1" -Rollback
+          if($LASTEXITCODE -ne 0){throw 'Rollback failed'}
+          foreach($rel in $before.Keys){if((Get-FileHash (Join-Path $cfg $rel)).Hash -ne $before[$rel]){throw "Rollback not byte exact: $rel"}}
+          'PASS: native Lua state tests, PowerShell syntax, known baseline migration, local thumbnail generation, subtitle options and byte-exact rollback.' | Set-Content -Encoding utf8 VERIFIED-WINDOWS.txt
+      - name: Publish tested UI update artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZPLAY-1.0.4-UI-Update-Verified
+          path: |
+            candidate104/ZPLAY_1.0.4_UI_Update.zip
+            ui-update/VERIFIED-WINDOWS.txt
+          if-no-files-found: error
+          retention-days: 30

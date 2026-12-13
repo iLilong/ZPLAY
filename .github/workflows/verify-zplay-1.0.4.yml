@@ -17,7 +17,7 @@ jobs:
         shell: pwsh
         run: |
           $zip='candidate104/ZPLAY_1.0.4_UI_Update.zip'
-          if((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne '3d2ae623525153d226d63f3c7233d34981aaf8bdef586a3789d4dfa64f342fe0'){throw 'Update checksum mismatch'}
+          if((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne '0943e1b2e791c1f0cc4d123bd7cb4178757945c6176510904689c0256e070d9b'){throw 'Update checksum mismatch'}
           Expand-Archive -LiteralPath $zip -DestinationPath ui-update
           foreach($f in Get-ChildItem ui-update -Recurse -Filter '*.ps1'){
             $tokens=$null;$errors=$null

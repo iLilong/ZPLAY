@@ -18,7 +18,7 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           $archives=@(
-            @{p='candidate106/ZPLAY_1.0.6_Update.zip';h='a87359bffeae397c685068ff1df99ef7e28fdd87f2ad4ef4bc85de63a174dfc7';d='ui-update'},
+            @{p='candidate106/ZPLAY_1.0.6_Update.zip';h='b1d6008811a5a598634d642cd7d8eb5bd41f37fe88c0cfa9684711ccfcc46bdb';d='ui-update'},
             @{p='combined105/ZPLAY_1.0.5_Combined_Update.zip';h='adf7f9640f1c0799e54787b03531a26cc8fca671d950b63638d550bac6829b01';d='prior'}
           )
           foreach($a in $archives){
@@ -96,13 +96,14 @@ jobs:
           $log=Join-Path $fixture 'real-close.log'
           $stdout=Join-Path $fixture 'stdout.txt'
           $stderr=Join-Path $fixture 'stderr.txt'
-          $args='--config-dir="'+$cfg+'" --load-scripts=no --idle=yes --force-window=no --vo=null --ao=null --hwdec=no --keep-open=no --loop-file=no --loop-playlist=no --save-position-on-quit=yes --resume-playback=yes --script="'+$library+'" --script="'+$script+'" --log-file="'+$log+'"'
+          $watchLater=Join-Path $fixture 'watch-later'
+          $args='--watch-later-directory="'+$watchLater+'" --config-dir="'+$cfg+'" --load-scripts=no --idle=yes --force-window=no --vo=null --ao=null --hwdec=no --keep-open=no --loop-file=no --loop-playlist=no --save-position-on-quit=yes --resume-playback=yes --script="'+$library+'" --script="'+$script+'" --log-file="'+$log+'"'
           $p=Start-Process -FilePath $console -ArgumentList $args -RedirectStandardOutput $stdout -RedirectStandardError $stderr -NoNewWindow -PassThru
           if(-not $p.WaitForExit(110000)){$p.Kill();Get-Content $stdout,$stderr -Tail 60;throw 'Real lifecycle test timed out'}
           Get-Content $stdout,$stderr -Tail 100
           if($p.ExitCode -ne 0){throw 'Real lifecycle test failed'}
           $result=Get-Content $log -Raw
-          foreach($expected in @('PASS: real playback close kept process alive and two queue entries','PASS: real saved playback position restored','PASS: real native CLOSE_WIN kept queue','PASS: normal EOF advances to next file','PASS: final EOF returns to idle Hub','PASS: requesting CLOSE_WIN on idle Hub')){
+          foreach($expected in @('PASS: real playback close kept process alive and two queue entries','PASS: real saved playback position restored','PASS: real native CLOSE_WIN kept queue','PASS: normal EOF advances to next file','PASS: final EOF returns to idle Hub','PASS: requesting CLOSE_WIN on idle Hub','PASS: idle Hub exit completed')){
             if(-not $result.Contains($expected)){throw "Missing real lifecycle evidence: $expected"}
           }
           & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ui-update/Update-ZPLAY.ps1 -Rollback

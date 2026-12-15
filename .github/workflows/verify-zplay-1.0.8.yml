@@ -1,0 +1,150 @@
+name: Verify ZPLAY 1.0.8 integrated Downloads
+on:
+  push:
+    branches: [release/zplay-1.0.8]
+    paths: ['candidate108/**', '.github/workflows/verify-zplay-1.0.8.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify exact source archives and PowerShell syntax
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $archives=@(
+            @{p='candidate108/ZPLAY_1.0.8_Downloads_Update.zip';h='66967cc2b55a90050d3fe461475e6c901910d8f3799fe9826eb13dd12835ec97';d='ui-update'},
+            @{p='candidate107/ZPLAY_1.0.7_Media_Hub_Update.zip';h='f8a9e083edda3f388a6892df7e2e23a4000e2c03efa9bb9aa86ee4a5eb41eab6';d='original107'},
+            @{p='combined105/ZPLAY_1.0.5_Combined_Update.zip';h='adf7f9640f1c0799e54787b03531a26cc8fca671d950b63638d550bac6829b01';d='prior'},
+            @{p='extra106/ZPLAY_1.0.6_ExtraLight_Update.zip';h='294d321a897f79ac210fa182572261a649c60c737eb9e5479b7cc425a2770481';d='original106'}
+          )
+          foreach($a in $archives){
+            if((Get-FileHash $a.p).Hash -ne $a.h){throw 'Archive checksum mismatch'}
+            Expand-Archive $a.p -DestinationPath $a.d
+          }
+          foreach($f in Get-ChildItem ui-update -Recurse -Filter '*.ps1'){
+            $tokens=$null;$errors=$null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName,[ref]$tokens,[ref]$errors)|Out-Null
+            if($errors){$errors|Format-List|Out-String|Write-Host;throw "PowerShell syntax error: $f"}
+          }
+          $m=Get-Content ui-update/108-manifest.json -Raw|ConvertFrom-Json
+          $old=Get-Content original107/107-manifest.json -Raw|ConvertFrom-Json
+          foreach($section in @('subtitle','window')){
+            if(($m.$section|ConvertTo-Json -Compress) -cne ($old.$section|ConvertTo-Json -Compress)){throw "Unapproved config changes: $section"}
+          }
+          foreach($e in $m.files){
+            if((Get-FileHash (Join-Path 'ui-update/108' $e.path)).Hash -ne $e.sha256){throw "Wrong candidate payload: $($e.path)"}
+          }
+          foreach($e in $old.files){
+            if($e.path -notin @('scripts/media_library.lua')){
+              if((Get-FileHash (Join-Path 'ui-update/108' $e.path)).Hash -ne $e.sha256){throw "Unapproved runtime change: $($e.path)"}
+            }
+          }
+          if((Get-FileHash ui-update/tests/real-close106.lua).Hash -ne (Get-FileHash original106/tests/real-close106.lua).Hash){throw 'Real lifecycle test changed'}
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49060963934
+          name: ZPLAY-1.0.3-Windows-x64
+          path: ui-update/release
+      - name: Verify native Lua and prior UI interaction tests
+        shell: pwsh
+        working-directory: ui-update
+        run: |
+          $exe=(Resolve-Path 'release/build-output/ZPLAY.exe').Path
+          if((Get-FileHash $exe).Hash -ne (Get-Content release/build-output/ZPLAY.sha256).Trim()){throw 'Base executable checksum mismatch'}
+          $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+          if($v.ProductName -ne 'ZPLAY' -or $v.ProductVersion -ne '1.0.3'){throw 'Wrong base version'}
+          $p=Start-Process -FilePath (Resolve-Path 'release/build-output/ZPLAY.com').Path -ArgumentList '--no-config --idle=yes --vo=null --ao=null --script=tests/native-test108.lua' -NoNewWindow -PassThru
+          if(-not $p.WaitForExit(45000)){$p.Kill();throw 'Native test timeout'}
+          if($p.ExitCode -ne 0){throw 'Native Lua tests failed'}
+      - name: Verify installation, real playback lifecycle, thumbnails and rollback
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $fixture=Join-Path $env:RUNNER_TEMP ('zplay106-'+[Guid]::NewGuid().ToString('N'))
+          $env:APPDATA=Join-Path $fixture 'Roaming'
+          $env:LOCALAPPDATA=Join-Path $fixture 'Local'
+          $cfg=Join-Path $env:APPDATA ZPLAY
+          $app=Join-Path $env:LOCALAPPDATA 'Programs/ZPLAY'
+          New-Item -ItemType Directory -Force -Path $env:APPDATA,$app|Out-Null
+          Copy-Item -LiteralPath 'ui-update/release/config' -Destination $cfg -Recurse
+          foreach($name in @('ZPLAY.exe','ffmpeg.exe')){Copy-Item -LiteralPath (Join-Path 'ui-update/release/build-output' $name) -Destination $app}
+          & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File prior/Update-ZPLAY.ps1
+          if($LASTEXITCODE -ne 0){throw 'Combined 1.0.5 baseline installation failed'}
+          & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File original106/Update-ZPLAY.ps1
+          if($LASTEXITCODE -ne 0){throw 'ExtraLight 1.0.6 baseline installation failed'}
+          & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File original107/Update-ZPLAY.ps1
+          if($LASTEXITCODE -ne 0){throw 'Verified 1.0.7 baseline installation failed'}
+          $service=Join-Path $cfg 'scripts/zplay_services.lua'
+          $raw=[IO.File]::ReadAllText($service).Replace("`r`n","`n")
+          $sha=[Security.Cryptography.SHA256]::Create()
+          try{$hash=([BitConverter]::ToString($sha.ComputeHash([Text.UTF8Encoding]::new($false).GetBytes($raw)))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}
+          if($hash -ne '0f666210777dee42b886f4641e4e45280bb2038c18d19c6211956ce1db3d507e'){throw 'Download service baseline mismatch'}
+          $queue=Join-Path $cfg 'zplay-download-queue.json'
+          '[{"url":"https://example.com/fixture.mp4","title":"Existing download fixture","status":"Paused","container":"mkv"}]'|Set-Content -LiteralPath $queue -Encoding utf8
+          $queueHash=(Get-FileHash $queue).Hash
+          $m=Get-Content ui-update/108-manifest.json -Raw|ConvertFrom-Json
+          $conf=Join-Path $cfg 'zplay.conf'
+          $before=@{}
+          foreach($rel in @($m.files|ForEach-Object{$_.path})+@('zplay.conf','script-opts/mpv_ui_typography.lua','fonts/Montserrat-Thin.ttf')){$before[$rel]=(Get-FileHash (Join-Path $cfg $rel)).Hash}
+          & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ui-update/Update-ZPLAY.ps1
+          if($LASTEXITCODE -ne 0){throw '1.0.8 installation failed'}
+          foreach($e in $m.files){if((Get-FileHash (Join-Path $cfg $e.path)).Hash -ne $e.sha256){throw "Wrong payload: $($e.path)"}}
+          foreach($rel in @('script-opts/mpv_ui_typography.lua','fonts/Montserrat-Thin.ttf')){if((Get-FileHash (Join-Path $cfg $rel)).Hash -ne $before[$rel]){throw "Existing configuration or font changed: $rel"}}
+          if((Get-FileHash $queue).Hash -ne $queueHash){throw 'Existing download queue changed during installation'}
+          if((Get-FileHash $conf).Hash -ne $before['zplay.conf']){throw 'Existing 1.0.7 configuration changed'}
+          $font=Join-Path $cfg 'fonts/Montserrat-ExtraLight.ttf'
+          if(-not(Test-Path $font)){throw 'ExtraLight font missing'}
+          Add-Type -AssemblyName System.Drawing
+          $fonts=[System.Drawing.Text.PrivateFontCollection]::new()
+          $fonts.AddFontFile($font)
+          if(-not ($fonts.Families.Name -contains 'Montserrat ExtraLight') -and -not ($fonts.Families.Name -contains 'Montserrat')){throw 'Unexpected font family'}
+          $fonts.Dispose()
+          $beforeConf=[IO.File]::ReadAllText($conf)
+          if(-not $beforeConf.Contains('sub-font="Montserrat ExtraLight"')){throw 'ExtraLight configuration missing'}
+          if(-not $beforeConf.Contains('sub-color="#FFFFFF"')){throw 'Pure-white colour not installed'}
+          $env:ZPLAY_TEST_FIRST=Join-Path $fixture 'first sample.mkv'
+          $env:ZPLAY_TEST_SECOND=Join-Path $fixture 'second sample.mp4'
+          & (Join-Path $app 'ffmpeg.exe') -nostdin -v error -f lavfi -i 'testsrc2=size=320x180:rate=10' -t 8 -c:v mpeg4 -y $env:ZPLAY_TEST_FIRST
+          if($LASTEXITCODE -ne 0){throw 'First fixture generation failed'}
+          & (Join-Path $app 'ffmpeg.exe') -nostdin -v error -f lavfi -i 'testsrc2=size=320x180:rate=10' -t 3 -c:v mpeg4 -y $env:ZPLAY_TEST_SECOND
+          if($LASTEXITCODE -ne 0){throw 'Second fixture generation failed'}
+          foreach($video in @($env:ZPLAY_TEST_FIRST,$env:ZPLAY_TEST_SECOND)){
+            $thumb=$video+'.bgra'
+            & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $cfg 'script-opts/gallery_thumbnail.ps1') -MediaPath $video -OutputPath $thumb -Width 320 -Height 180
+            if($LASTEXITCODE -ne 0 -or -not(Test-Path $thumb) -or (Get-Item $thumb).Length -ne 230400){throw 'Thumbnail generation failed'}
+          }
+          $console=(Resolve-Path 'ui-update/release/build-output/ZPLAY.com').Path
+          $script=(Resolve-Path 'ui-update/tests/real-close106.lua').Path
+          $library=Join-Path $cfg 'scripts/media_library.lua'
+          $log=Join-Path $fixture 'real-close.log'
+          $stdout=Join-Path $fixture 'stdout.txt'
+          $stderr=Join-Path $fixture 'stderr.txt'
+          $watchLater=Join-Path $fixture 'watch-later'
+          $args='--watch-later-directory="'+$watchLater+'" --config-dir="'+$cfg+'" --load-scripts=no --idle=yes --force-window=no --vo=null --ao=null --hwdec=no --keep-open=no --loop-file=no --loop-playlist=no --save-position-on-quit=yes --resume-playback=yes --script="'+$library+'" --script="'+$script+'" --log-file="'+$log+'"'
+          $p=Start-Process -FilePath $console -ArgumentList $args -RedirectStandardOutput $stdout -RedirectStandardError $stderr -NoNewWindow -PassThru
+          if(-not $p.WaitForExit(110000)){$p.Kill();Get-Content $stdout,$stderr -Tail 60;throw 'Real lifecycle test timed out'}
+          Get-Content $stdout,$stderr -Tail 100
+          if($p.ExitCode -ne 0){throw 'Real lifecycle test failed'}
+          $result=Get-Content $log -Raw
+          foreach($expected in @('PASS: real playback close kept process alive and two queue entries','PASS: real saved playback position restored','PASS: real native CLOSE_WIN kept queue','PASS: normal EOF advances to next file','PASS: final EOF returns to idle Hub','PASS: requesting CLOSE_WIN on idle Hub','PASS: idle Hub exit completed')){
+            if(-not $result.Contains($expected)){throw "Missing real lifecycle evidence: $expected"}
+          }
+          & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ui-update/Update-ZPLAY.ps1 -Rollback
+          if($LASTEXITCODE -ne 0){throw 'Rollback failed'}
+          foreach($rel in $before.Keys){if((Get-FileHash (Join-Path $cfg $rel)).Hash -ne $before[$rel]){throw "Rollback not byte exact: $rel"}}
+          if((Get-FileHash $queue).Hash -ne $queueHash){throw 'Download queue changed during rollback'}
+          'PASS: integrated Downloads state and action routing, no competing overlay, unchanged earlier UI files, verified 1.0.7 migration, queue and config preservation, playback lifecycle, thumbnails and byte-exact rollback. Live network downloads and physical GUI rendering remain unverified.'|Set-Content VERIFIED.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZPLAY-1.0.8-Downloads-Verified
+          path: |
+            candidate108/ZPLAY_1.0.8_Downloads_Update.zip
+            VERIFIED.txt
+          if-no-files-found: error

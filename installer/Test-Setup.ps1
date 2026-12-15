@@ -39,7 +39,7 @@ volume=37
  $params='/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=migrate /LOG="'+$setupLog+'"'
  Run-Wait $Installer $params
  Assert (Test-Path (Join-Path $root 'ZPLAY.exe')) 'Player missing'
- Assert (([Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $root 'ZPLAY.exe'))).ProductVersion -eq '1.0.8') 'Incorrect native version'
+ Assert (([Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $root 'ZPLAY.exe'))).ProductVersion -eq '1.0.9') 'Incorrect native version'
  Assert (Test-Path (Join-Path $cfg 'fonts\Montserrat-ExtraLight.ttf')) 'Subtitle font missing'
  $manifest=Get-Content -LiteralPath (Join-Path $root 'tools\candidate-manifest.json') -Raw|ConvertFrom-Json
  foreach($e in $manifest.files){Assert ((Get-FileHash (Join-Path $cfg $e.path)).Hash -eq $e.sha256) ('Wrong installed payload: '+$e.path)}
@@ -77,7 +77,7 @@ volume=37
  $queue=Join-Path $cfg 'zplay-download-queue.json'
  Set-Content -LiteralPath $queue -Value '[{"title":"existing download","status":"Paused"}]'
  $queueHash=(Get-FileHash $queue).Hash
- $prior=Join-Path $folder 'prior107'
+ $prior=Join-Path $folder 'prior108'
  if(Test-Path $prior){foreach($e in $manifest.files){$p=Join-Path $prior $e.path;if(Test-Path $p){Copy-Item -LiteralPath $p -Destination (Join-Path $cfg $e.path) -Force}}}
  Set-Content -LiteralPath (Join-Path $cfg 'zplay.conf') -Value 'my user-edited config'
  Set-Content -LiteralPath (Join-Path $cfg 'mpv.conf') -Value 'legacy collision backup'

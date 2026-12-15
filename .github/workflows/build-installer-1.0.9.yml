@@ -1,0 +1,93 @@
+name: Package ZPLAY Windows Setup
+on:
+  workflow_call:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: zplay-windows-installer
+  cancel-in-progress: false
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the same-run verified Windows x64 player
+        uses: actions/download-artifact@v4
+        with:
+          name: ZPLAY-1.0.9-Windows-x64
+          path: release
+      - name: Verify the new executable and script syntax
+        shell: pwsh
+        run: |
+          $exe=(Resolve-Path release/build-output/ZPLAY.exe).Path
+          if((Get-FileHash $exe -Algorithm SHA256).Hash -ne (Get-Content release/build-output/ZPLAY.sha256).Trim()){throw 'Wrong compiled executable'}
+          $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+          if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.9'){throw 'Wrong native executable identity'}
+          foreach($f in Get-ChildItem installer/*.ps1){
+            $tokens=$null; $errors=$null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName,[ref]$tokens,[ref]$errors)|Out-Null
+            if($errors){$errors|Out-String|Write-Host;throw "Invalid PowerShell syntax: $f"}
+          }
+      - name: Compile graphical Windows setup
+        shell: pwsh
+        run: |
+          $iscc=Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if(-not(Test-Path $iscc)){
+            $command=Get-Command ISCC.exe -ErrorAction SilentlyContinue
+            if($command){$iscc=$command.Source}else{throw 'Inno Setup 6 compiler unavailable'}
+          }
+          & $iscc installer/ZPLAY.iss
+          if($LASTEXITCODE -ne 0){throw 'Installer compilation failed'}
+          if(-not(Test-Path setup-output/ZPLAY_1.0.9_Setup_x64.exe)){throw 'Setup executable is missing'}
+      - name: Test install, migration, repair and uninstall as a standard Windows user
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $folder=Join-Path $env:PUBLIC ('ZPLAY-Setup-Test-'+[Guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path $folder | Out-Null
+          Copy-Item setup-output/ZPLAY_1.0.9_Setup_x64.exe,installer/Test-Setup.ps1 $folder
+          Expand-Archive candidate108/ZPLAY_1.0.8_Downloads_Update.zip -DestinationPath (Join-Path $folder 'old')
+          Move-Item (Join-Path $folder 'old\108') (Join-Path $folder 'prior108')
+          Copy-Item release/build-output/ZPLAY.sha256 (Join-Path $folder 'expected-native.sha256')
+          $name='ZPLAYTest'+[Guid]::NewGuid().ToString('N').Substring(0,8)
+          $pw='S!z9'+[Guid]::NewGuid().ToString('N')
+          try{
+            $secure=ConvertTo-SecureString $pw -AsPlainText -Force
+            $user=New-LocalUser -Name $name -Password $secure -PasswordNeverExpires
+            $account="$env:COMPUTERNAME\$name"
+            $group=Get-LocalGroup -SID 'S-1-5-32-545'
+            if(-not(Get-LocalGroupMember $group.Name | Where-Object {$_.SID -eq $user.SID})){
+              Add-LocalGroupMember -Group $group.Name -Member $account
+            }
+            & icacls $folder /grant "${account}:(OI)(CI)M" | Out-Null
+            if($LASTEXITCODE -ne 0){throw 'Cannot grant temporary test user access'}
+            $credential=[PSCredential]::new($account,$secure)
+            $args='-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+(Join-Path $folder 'Test-Setup.ps1')+'" -Installer "'+(Join-Path $folder 'ZPLAY_1.0.9_Setup_x64.exe')+'"'
+            $process=Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList $args -Credential $credential -LoadUserProfile -WorkingDirectory $folder -PassThru -RedirectStandardOutput (Join-Path $folder 'stdout.log') -RedirectStandardError (Join-Path $folder 'stderr.log')
+            $result=Join-Path $folder 'result.txt'
+            $until=(Get-Date).AddMinutes(6)
+            while(-not(Test-Path $result) -and -not $process.HasExited -and (Get-Date) -lt $until){Start-Sleep -Seconds 3}
+            if(-not $process.HasExited){$process.WaitForExit(10000)|Out-Null}
+            if(-not(Test-Path $result)){
+              if(-not $process.HasExited){$process.Kill()}
+              throw "Standard-user test did not return a result. Process exited: $($process.HasExited)"
+            }
+            if((Get-Content $result).Trim() -ne 'PASS'){throw 'Standard-user installer self-test failed'}
+            Write-Host 'PASS: native player identity; native config-name migration, conditional scaling, Action Detail files, existing-settings preservation, online video launcher, bundled streaming tools, repair, registration and uninstall.'
+          }finally{
+            foreach($f in Get-ChildItem $folder -Filter '*.log'){Write-Host "---- $($f.Name) ----";Get-Content $f.FullName -Tail 80 | Write-Host}
+            Remove-LocalUser -Name $name -ErrorAction SilentlyContinue
+          }
+      - name: Create SHA256 receipt
+        shell: pwsh
+        run: |
+          $hash=(Get-FileHash setup-output/ZPLAY_1.0.9_Setup_x64.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  ZPLAY_1.0.9_Setup_x64.exe" | Set-Content -Encoding ascii setup-output/ZPLAY_1.0.9_Setup_x64.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZPLAY-1.0.9-Setup-x64
+          path: setup-output/
+          if-no-files-found: error
+          retention-days: 30

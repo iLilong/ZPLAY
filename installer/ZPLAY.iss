@@ -1,13 +1,13 @@
-#define Version "1.0.8"
+#define Version "1.0.9"
 [Setup]
 AppId={{04A4A4E4-D486-4F99-AE59-2C553B592249}
 AppName=ZPLAY
 AppVersion={#Version}
 AppPublisher=ZPLAY
 AppPublisherURL=https://github.com/iLilong/ZPLAY
-VersionInfoVersion=1.0.8.0
+VersionInfoVersion=1.0.9.0
 VersionInfoProductName=ZPLAY
-VersionInfoProductVersion=1.0.8
+VersionInfoProductVersion=1.0.9
 VersionInfoDescription=ZPLAY Windows Setup
 DefaultDirName={localappdata}\Programs\ZPLAY
 DisableDirPage=yes
@@ -25,7 +25,7 @@ UninstallDisplayName=ZPLAY {#Version}
 Compression=lzma2
 SolidCompression=yes
 OutputDir=..\setup-output
-OutputBaseFilename=ZPLAY_1.0.8_Setup_x64
+OutputBaseFilename=ZPLAY_1.0.9_Setup_x64
 CloseApplications=yes
 RestartApplications=no
 UsePreviousTasks=no

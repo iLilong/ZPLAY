@@ -96,7 +96,7 @@ function Write-CandidateFile([string]$target,[byte[]]$bytes){
 }
 function Apply-CandidateUpdates {
  $manifest=Get-Content -LiteralPath (Join-Path $InstallDir 'tools\candidate-manifest.json') -Raw|ConvertFrom-Json
- if($manifest.release -ne '1.0.8'){throw 'Invalid candidate manifest'}
+ if($manifest.release -ne '1.0.9'){throw 'Invalid candidate manifest'}
  $plan=@()
  foreach($e in $manifest.files){
   if($e.path -notmatch '^(scripts/[A-Za-z0-9_.-]+\.lua|script-opts/[A-Za-z0-9_.-]+\.(lua|ps1)|input\.conf|menu\.conf)$'){throw 'Invalid update path'}
@@ -139,7 +139,7 @@ try {
   $hash=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
   if($hash -ne (Get-Content -LiteralPath (Join-Path $InstallDir 'ZPLAY.sha256')).Trim()){throw 'ZPLAY executable checksum mismatch.'}
   $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-  if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.8'){throw 'Incorrect ZPLAY executable metadata.'}
+  if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.9'){throw 'Incorrect ZPLAY executable metadata.'}
   $p=Start-Process -FilePath (Join-Path $InstallDir 'ZPLAY.com') -ArgumentList '--no-config --version' -WorkingDirectory $InstallDir -PassThru -WindowStyle Hidden
   if(-not $p.WaitForExit(30000)){$p.Kill();throw 'Native startup timed out.'}
   if($p.ExitCode -ne 0){throw "Native startup failed: $($p.ExitCode)"}

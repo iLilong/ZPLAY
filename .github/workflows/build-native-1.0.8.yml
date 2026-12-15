@@ -1,0 +1,150 @@
+name: Build ZPLAY 1.0.8 native EXE and installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [release/zplay-1.0.8]
+    paths: ['zplay-source.patch', 'installer/**', 'native108/**', '.github/workflows/build-native-1.0.8.yml', '.github/workflows/build-installer-1.0.8.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: zplay-native-108
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      image: ghcr.io/btbn/ffmpeg-builds/win64-gpl@sha256:888d998d2eefb03ee924e120bd1c1f5061037037266309fbe71d854de2b630d6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify compiler and Wine before expensive dependency builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          export WINEPREFIX="$(mktemp -d /tmp/zplay-wine.XXXXXXXX)"
+          export WINEARCH=win64
+          export WINEDLLOVERRIDES="mscoree,mshtml="
+          test -O "$WINEPREFIX"
+          printf 'WINEPREFIX=%s\nWINEARCH=%s\nWINEDLLOVERRIDES=%s\n' "$WINEPREFIX" "$WINEARCH" "$WINEDLLOVERRIDES" >> "$GITHUB_ENV"
+          printf 'int main(void) { return 0; }\n' > "$WINEPREFIX/zplay-preflight.c"
+          x86_64-w64-mingw32-gcc "$WINEPREFIX/zplay-preflight.c" -o "$WINEPREFIX/zplay-preflight.exe" -static-libgcc -static-libstdc++ -L"$FFBUILD_PREFIX/lib" -lgomp -liconv
+          timeout 180s wine "$WINEPREFIX/zplay-preflight.exe"
+          echo "Windows compiler execution preflight passed."
+      - name: Fetch pinned GPL engine and apply ZPLAY source changes
+        shell: bash
+        run: |
+          git clone --no-checkout --depth 1 --branch v0.42.0 https://github.com/mpv-player/mpv.git source
+          git -C source checkout --detach b0841e8c4d156b8403dc1876c4cbd9011eb583f3
+          test "$(git -C source rev-parse HEAD)" = b0841e8c4d156b8403dc1876c4cbd9011eb583f3
+          git -C source apply --check "$PWD/zplay-source.patch"
+          git -C source apply "$PWD/zplay-source.patch"
+      - name: Compile native ZPLAY
+        shell: bash
+        working-directory: source
+        run: |
+          bash ci/build-mingw64-full.sh
+          test -s artifact/ZPLAY.exe
+          test -s artifact/ZPLAY.com
+          mkdir -p ../build-output
+          cp -a artifact/. ../build-output/
+          cp LICENSE.GPL Copyright ../build-output/
+          printf '%s\n' b0841e8c4d156b8403dc1876c4cbd9011eb583f3 > ../build-output/upstream-commit.txt
+          (cd ../build-output && sha256sum ZPLAY.exe | cut -d ' ' -f 1 > ZPLAY.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZPLAY-native-build
+          path: build-output/
+          if-no-files-found: error
+          retention-days: 7
+  windows-smoke-and-package:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ZPLAY-native-build
+          path: new-native
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49060963934
+          name: ZPLAY-1.0.3-Windows-x64
+          path: release
+      - name: Verify new native identity and merge exact verified UI payload
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $exe=(Resolve-Path 'new-native/ZPLAY.exe').Path
+          $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+          if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.8' -or $v.FileBuildPart -ne 8){throw 'Wrong native executable metadata'}
+          if((Get-FileHash $exe).Hash -ne (Get-Content new-native/ZPLAY.sha256).Trim()){throw 'Native checksum mismatch'}
+          $console=(Resolve-Path 'new-native/ZPLAY.com').Path
+          $version=(& $console --no-config --version 2>&1 | Out-String)
+          if($LASTEXITCODE -ne 0 -or $version -notmatch 'ZPLAY 1\.0\.8'){throw 'Wrong native command-line version'}
+          $proof=Join-Path $env:RUNNER_TEMP 'zplay-native108-proof'
+          New-Item -ItemType Directory -Force $proof|Out-Null
+          'title=ZPLAY_NATIVE_CONFIG_LOADED'|Set-Content (Join-Path $proof 'zplay.conf')
+          'title=LEGACY_CONFIG_LOADED'|Set-Content (Join-Path $proof 'mpv.conf')
+          $out=(& $console "--config-dir=$proof" '--show-profile=default' 2>&1|Out-String)
+          if($LASTEXITCODE -ne 0 -or $out -notmatch 'ZPLAY_NATIVE_CONFIG_LOADED' -or $out -match 'LEGACY_CONFIG_LOADED'){throw 'Native config selection failed'}
+          if((Get-FileHash 'candidate108/ZPLAY_1.0.8_Downloads_Update.zip').Hash -ne '66967cc2b55a90050d3fe461475e6c901910d8f3799fe9826eb13dd12835ec97'){throw 'Verified UI archive mismatch'}
+          Expand-Archive candidate108/ZPLAY_1.0.8_Downloads_Update.zip -DestinationPath ui-update
+          python native108/assemble.py
+          if($LASTEXITCODE -ne 0){throw 'Cumulative assembly failed'}
+          $font=Join-Path $PWD 'release/config/fonts/Montserrat-ExtraLight.ttf'
+          Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/JulietaUla/Montserrat/555facfb2a18c72c3c0380f0d9c0f060453a9058/fonts/ttf/Montserrat-ExtraLight.ttf' -OutFile $font
+          if((git hash-object $font) -ne '57ee70bbdc2e97c6235ee52f5645d947acd99ea3'){throw 'Font integrity failure'}
+          Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/JulietaUla/Montserrat/555facfb2a18c72c3c0380f0d9c0f060453a9058/OFL.txt' -OutFile 'release/config/fonts/Montserrat-ExtraLight-OFL.txt'
+          foreach($f in Get-ChildItem new-native -File){Copy-Item $f.FullName release/build-output -Force}
+          Copy-Item zplay-source.patch release/ZPLAY-source.patch -Force
+          Copy-Item release/config/script-opts/mpv_ui_typography.lua ui-update/release-typography.lua
+          'Native 1.0.8 executable metadata, command-line version, native config selection and cumulative UI hashes passed. Visual GPU output and live provider sites not verified.'|Set-Content release/BUILD_VERIFICATION.txt
+      - name: Run native Lua interaction and real close-video tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $console=(Resolve-Path 'release/build-output/ZPLAY.com').Path
+          $config=(Resolve-Path 'release/config').Path
+          New-Item -ItemType Directory -Force ui-update/release/config/script-opts|Out-Null
+          Copy-Item release/config/script-opts/mpv_ui_typography.lua ui-update/release/config/script-opts/
+          Push-Location ui-update
+          $p=Start-Process -FilePath $console -ArgumentList '--no-config --idle=yes --vo=null --ao=null --script=tests/native-test108.lua' -NoNewWindow -PassThru
+          if(-not $p.WaitForExit(45000)){$p.Kill();throw 'Native test timeout'}
+          if($p.ExitCode -ne 0){throw 'Native interaction tests failed'}
+          Pop-Location
+          $fixture=Join-Path $env:RUNNER_TEMP ('zplay108-native-'+[Guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Force $fixture|Out-Null
+          $env:ZPLAY_TEST_FIRST=Join-Path $fixture 'first sample.mkv'
+          $env:ZPLAY_TEST_SECOND=Join-Path $fixture 'second sample.mp4'
+          foreach($f in @(@{p=$env:ZPLAY_TEST_FIRST;t=8},@{p=$env:ZPLAY_TEST_SECOND;t=3})){
+            & release/build-output/ffmpeg.exe -nostdin -v error -f lavfi -i 'testsrc2=size=320x180:rate=10' -t $f.t -c:v mpeg4 -y $f.p
+            if($LASTEXITCODE -ne 0){throw 'Fixture generation failed'}
+          }
+          $script=(Resolve-Path 'ui-update/tests/real-close106.lua').Path
+          $library=Join-Path $config 'scripts/media_library.lua'
+          $watch=Join-Path $fixture 'watch-later'
+          $log=Join-Path $fixture 'real-close.log'
+          $args='--watch-later-directory="'+$watch+'" --config-dir="'+$config+'" --load-scripts=no --idle=yes --force-window=no --vo=null --ao=null --hwdec=no --keep-open=no --loop-file=no --loop-playlist=no --save-position-on-quit=yes --resume-playback=yes --script="'+$library+'" --script="'+$script+'" --log-file="'+$log+'"'
+          $p=Start-Process -FilePath $console -ArgumentList $args -NoNewWindow -PassThru
+          if(-not $p.WaitForExit(110000)){$p.Kill();throw 'Real playback timeout'}
+          if($p.ExitCode -ne 0){throw 'Real playback tests failed'}
+          $result=Get-Content $log -Raw
+          foreach($expected in @('PASS: real playback close kept process alive and two queue entries','PASS: real saved playback position restored','PASS: real native CLOSE_WIN kept queue','PASS: normal EOF advances to next file','PASS: final EOF returns to idle Hub','PASS: idle Hub exit completed')){
+            if(-not $result.Contains($expected)){throw "Missing lifecycle evidence: $expected"}
+          }
+          Add-Content release/BUILD_VERIFICATION.txt 'Native Lua interactions and actual playback close, queue, resume, EOF and exit passed.'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZPLAY-1.0.8-Windows-x64
+          path: release/
+          if-no-files-found: error
+          retention-days: 30
+  installer:
+    needs: windows-smoke-and-package
+    uses: ./.github/workflows/build-installer-1.0.8.yml
+    permissions:
+      contents: read
+      actions: read

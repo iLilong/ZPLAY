@@ -1338,8 +1338,8 @@ index e0a20a2a252fc3f0b5119b0beb0ab77c55c5f519..16b0ef0cd5a32e5d0643add5a3b1a42b
  VS_VERSION_INFO VERSIONINFO
 -    FILEVERSION 2, 0, 0, 0
 -    PRODUCTVERSION 2, 0, 0, 0
-+    FILEVERSION 1, 0, 3, 0
-+    PRODUCTVERSION 1, 0, 3, 0
++    FILEVERSION 1, 0, 8, 0
++    PRODUCTVERSION 1, 0, 8, 0
      FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
      FILEFLAGS 0
      FILEOS VOS__WINDOWS32
@@ -1354,14 +1354,14 @@ index e0a20a2a252fc3f0b5119b0beb0ab77c55c5f519..16b0ef0cd5a32e5d0643add5a3b1a42b
 +                VALUE "Comments", "ZPLAY is derived from mpv 0.42.0 and distributed under the terms of the GNU General Public License Version 2 or later."
 +                VALUE "CompanyName", "ZPLAY"
 +                VALUE "FileDescription", "ZPLAY"
-+                VALUE "FileVersion", "1.0.3"
++                VALUE "FileVersion", "1.0.8"
                  VALUE "LegalCopyright", MPVCOPYRIGHT_W
 -                VALUE "OriginalFilename", "mpv.exe"
 -                VALUE "ProductName", "mpv"
 -                VALUE "ProductVersion", VERSION
 +                VALUE "OriginalFilename", "ZPLAY.exe"
 +                VALUE "ProductName", "ZPLAY"
-+                VALUE "ProductVersion", "1.0.3"
++                VALUE "ProductVersion", "1.0.8"
              }
          }
          BLOCK "VarFileInfo" {
@@ -1559,8 +1559,8 @@ index 90b114fedc12c16220463a2764a797981a5f8a76..8b83b38bca101deb1cc689b068d0ac7a
      reg_add_str(log, root, KEY_MPV_UNINSTALL, L"DisplayIcon", icon_path);
 -    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"DisplayVersion", L"" VERSION);
 -    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"Version", L"" VERSION);
-+    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"DisplayVersion", L"1.0.3");
-+    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"Version", L"1.0.3");
++    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"DisplayVersion", L"1.0.8");
++    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"Version", L"1.0.8");
      reg_add_dwr(log, root, KEY_MPV_UNINSTALL, L"Language", 1033);
 -    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"UninstallString", L"mpv.exe --no-config --unregister");
 +    reg_add_str(log, root, KEY_MPV_UNINSTALL, L"UninstallString", L"ZPLAY.exe --no-config --unregister");
@@ -1743,7 +1743,7 @@ index 2fbb19d602ad57192bdfb8dca1ac7b8382108ca2..334935f777b729459beb39dbc26b27f7
  {
      int v = always ? MSGL_INFO : MSGL_V;
 -    mp_msg(log, v, "%s %s\n", mpv_version, mpv_copyright);
-+    mp_msg(log, v, "ZPLAY 1.0.3 (based on %s) %s\n", mpv_version, mpv_copyright);
++    mp_msg(log, v, "ZPLAY 1.0.8 (based on %s) %s\n", mpv_version, mpv_copyright);
      if (strcmp(mpv_builddate, "UNKNOWN"))
          mp_msg(log, v, " built on %s\n", mpv_builddate);
      mp_msg(log, v, "libplacebo version: %s\n", PL_VERSION);

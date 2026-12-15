@@ -61,7 +61,7 @@ function Apply-KnownUpdates {
     if($parent.Attributes -band [IO.FileAttributes]::ReparsePoint){continue}
     $cm=Get-Content -LiteralPath (Join-Path $InstallDir 'tools\candidate-manifest.json') -Raw|ConvertFrom-Json
     $entry=@($cm.files|Where-Object {$_.path.Replace('/','\') -eq $rel.Replace('/','\')})|Select-Object -First 1
-    if($entry){$hash=(Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant();if($hash -eq $entry.sha256 -or $hash -eq $entry.preview_sha256){continue}}
+    if($entry){if(@($entry.allowed) -contains (Candidate-Hash $target)){continue};$hash=(Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant();if($hash -eq $entry.sha256 -or $hash -eq $entry.preview_sha256){continue}}
     $original=[IO.File]::ReadAllText($target)
     $updated=$original
     foreach($rule in @($rules | Where-Object {$_.path -eq $rel})){
@@ -96,7 +96,7 @@ function Write-CandidateFile([string]$target,[byte[]]$bytes){
 }
 function Apply-CandidateUpdates {
  $manifest=Get-Content -LiteralPath (Join-Path $InstallDir 'tools\candidate-manifest.json') -Raw|ConvertFrom-Json
- if($manifest.release -ne '1.0.3'){throw 'Invalid candidate manifest'}
+ if($manifest.release -ne '1.0.8'){throw 'Invalid candidate manifest'}
  $plan=@()
  foreach($e in $manifest.files){
   if($e.path -notmatch '^(scripts/[A-Za-z0-9_.-]+\.lua|script-opts/[A-Za-z0-9_.-]+\.(lua|ps1)|input\.conf|menu\.conf)$'){throw 'Invalid update path'}
@@ -109,11 +109,11 @@ function Apply-CandidateUpdates {
   if($hash -eq $e.sha256){continue}
   $normal=Candidate-Hash $target
   if($normal -eq $e.normalized_sha256){continue}
-  if($normal -ne $e.baseline_sha256_normalized -and $hash -ne $e.preview_sha256){throw "Customized script retained; manual migration required: $rel"}
+  if($normal -ne $e.baseline_sha256_normalized -and $hash -ne $e.preview_sha256 -and $normal -notin @($e.allowed)){throw "Customized script retained; manual migration required: $rel"}
   $plan+= [pscustomobject]@{Target=$target;Source=$src}
  }
  foreach($entry in $plan){Write-CandidateFile $entry.Target ([IO.File]::ReadAllBytes($entry.Source))}
- $marker=Join-Path $cfg 'zplay-1.0.3-migrated.txt'
+ $marker=Join-Path $cfg 'zplay-1.0.8-native-migrated.txt'
  if(-not(Test-Path -LiteralPath $marker)){
   $target=Join-Path $cfg 'zplay.conf'
   $item=Get-Item -LiteralPath $target -Force
@@ -121,13 +121,16 @@ function Apply-CandidateUpdates {
   $text=[IO.File]::ReadAllText($target)
   $split=[regex]::Match($text,'(?m)^[ \t]*\[[^\]\r\n]+\]')
   if($split.Success){$main=$text.Substring(0,$split.Index);$tail=$text.Substring($split.Index)}else{$main=$text;$tail=''}
-  $style=[ordered]@{'osd-font'='"Montserrat Thin"';'osd-font-size'='32';'osd-bold'='no';'osd-border-size'='0';'osd-shadow-offset'='0';'sub-font'='"Montserrat Thin"';'sub-font-size'='32';'sub-scale-by-window'='no';'sub-scale'='1';'sub-bold'='no';'sub-border-size'='0.35';'sub-shadow-offset'='0';'sub-color'='"#FFF5EFDB"';'sub-ass-override'='strip';'secondary-sub-ass-override'='strip'}
+  $style=[ordered]@{'osd-font'='"Montserrat Thin"';'osd-font-size'='32';'osd-bold'='no';'osd-border-size'='0';'osd-shadow-offset'='0'}
+  foreach($p in @($manifest.subtitle.PSObject.Properties)+@($manifest.window.PSObject.Properties)){$style[$p.Name]=$p.Value}
+  $main=[regex]::Replace($main,'(?im)^[ \t]*sub-outline-size[ \t]*=.*(?:\r?\n|$)','')
+
   foreach($k in $style.Keys){$main=[regex]::Replace($main,('(?im)^[ \t]*'+[regex]::Escape($k)+'[ \t]*=.*(?:\r?\n|$)'),'')}
   $nl=[Environment]::NewLine
-  $main=([regex]::Replace($main,'(?m)^# ZPLAY 1\.0\.3(?: preview -)? unified typography\s*$','')).TrimEnd()+$nl+$nl+'# ZPLAY 1.0.3 unified typography'+$nl
+  $main=([regex]::Replace($main,'(?m)^# ZPLAY 1\.0\.3(?: preview -)? unified typography\s*$','')).TrimEnd()+$nl+$nl+'# ZPLAY 1.0.8 unified typography'+$nl
   foreach($k in $style.Keys){$main+=$k+'='+$style[$k]+$nl}
   Write-CandidateFile $target ([Text.UTF8Encoding]::new($false).GetBytes($main+$nl+$tail))
-  [IO.File]::WriteAllText($marker,'1.0.3')
+  [IO.File]::WriteAllText($marker,'1.0.8')
  }
 }
 try {
@@ -136,7 +139,7 @@ try {
   $hash=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
   if($hash -ne (Get-Content -LiteralPath (Join-Path $InstallDir 'ZPLAY.sha256')).Trim()){throw 'ZPLAY executable checksum mismatch.'}
   $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-  if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.3'){throw 'Incorrect ZPLAY executable metadata.'}
+  if($v.ProductName -cne 'ZPLAY' -or $v.OriginalFilename -cne 'ZPLAY.exe' -or $v.ProductVersion -ne '1.0.8'){throw 'Incorrect ZPLAY executable metadata.'}
   $p=Start-Process -FilePath (Join-Path $InstallDir 'ZPLAY.com') -ArgumentList '--no-config --version' -WorkingDirectory $InstallDir -PassThru -WindowStyle Hidden
   if(-not $p.WaitForExit(30000)){$p.Kill();throw 'Native startup timed out.'}
   if($p.ExitCode -ne 0){throw "Native startup failed: $($p.ExitCode)"}
@@ -170,6 +173,8 @@ try {
   }
   Apply-KnownUpdates
   Apply-CandidateUpdates
+  $font=Join-Path $cfg 'fonts\Montserrat-ExtraLight.ttf'
+  if((Get-FileHash -LiteralPath $font).Hash -ne (Get-FileHash -LiteralPath (Join-Path $defaults 'fonts\Montserrat-ExtraLight.ttf')).Hash){throw 'Subtitle font integrity mismatch; existing file retained'}
   # Change only the newly installed/imported thumbnail configuration.
   if(-not $thumbExisting){
     $text=[IO.File]::ReadAllText($thumb)

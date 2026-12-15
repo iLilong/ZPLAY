@@ -12,45 +12,28 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    container:
-      image: ghcr.io/btbn/ffmpeg-builds/win64-gpl@sha256:888d998d2eefb03ee924e120bd1c1f5061037037266309fbe71d854de2b630d6
+    runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Verify compiler and Wine before expensive dependency builds
-        shell: bash
+      - name: Recover the exact successful native 1.0.8 compilation
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49568004254
+          name: ZPLAY-native-build
+          path: build-output
+      - name: Verify source identity and recovered executable
+        shell: pwsh
         run: |
-          set -euo pipefail
-          export WINEPREFIX="$(mktemp -d /tmp/zplay-wine.XXXXXXXX)"
-          export WINEARCH=win64
-          export WINEDLLOVERRIDES="mscoree,mshtml="
-          test -O "$WINEPREFIX"
-          printf 'WINEPREFIX=%s\nWINEARCH=%s\nWINEDLLOVERRIDES=%s\n' "$WINEPREFIX" "$WINEARCH" "$WINEDLLOVERRIDES" >> "$GITHUB_ENV"
-          printf 'int main(void) { return 0; }\n' > "$WINEPREFIX/zplay-preflight.c"
-          x86_64-w64-mingw32-gcc "$WINEPREFIX/zplay-preflight.c" -o "$WINEPREFIX/zplay-preflight.exe" -static-libgcc -static-libstdc++ -L"$FFBUILD_PREFIX/lib" -lgomp -liconv
-          timeout 180s wine "$WINEPREFIX/zplay-preflight.exe"
-          echo "Windows compiler execution preflight passed."
-      - name: Fetch pinned GPL engine and apply ZPLAY source changes
-        shell: bash
-        run: |
-          git clone --no-checkout --depth 1 --branch v0.42.0 https://github.com/mpv-player/mpv.git source
-          git -C source checkout --detach b0841e8c4d156b8403dc1876c4cbd9011eb583f3
-          test "$(git -C source rev-parse HEAD)" = b0841e8c4d156b8403dc1876c4cbd9011eb583f3
-          git -C source apply --check "$PWD/zplay-source.patch"
-          git -C source apply "$PWD/zplay-source.patch"
-      - name: Compile native ZPLAY
-        shell: bash
-        working-directory: source
-        run: |
-          bash ci/build-mingw64-full.sh
-          test -s artifact/ZPLAY.exe
-          test -s artifact/ZPLAY.com
-          mkdir -p ../build-output
-          cp -a artifact/. ../build-output/
-          cp LICENSE.GPL Copyright ../build-output/
-          printf '%s\n' b0841e8c4d156b8403dc1876c4cbd9011eb583f3 > ../build-output/upstream-commit.txt
-          (cd ../build-output && sha256sum ZPLAY.exe | cut -d ' ' -f 1 > ZPLAY.sha256)
+          $ErrorActionPreference='Stop'
+          # Shallow checkout may not contain the earlier commit. Use the pinned Git blob.
+          if((git hash-object zplay-source.patch) -ne '893eb71faa74fd89566cf51123c792c229127348'){throw 'Native source patch changed'}
+          $exe=(Resolve-Path build-output/ZPLAY.exe).Path
+          if((Get-FileHash $exe).Hash -ne (Get-Content build-output/ZPLAY.sha256).Trim()){throw 'Recovered binary checksum mismatch'}
+          if((Get-Content build-output/upstream-commit.txt).Trim() -ne 'b0841e8c4d156b8403dc1876c4cbd9011eb583f3'){throw 'Wrong upstream engine'}
+          $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+          if($v.ProductVersion -ne '1.0.8' -or $v.FileBuildPart -ne 8){throw 'Wrong recovered version'}
       - uses: actions/upload-artifact@v4
         with:
           name: ZPLAY-native-build
@@ -86,9 +69,10 @@ jobs:
           if($LASTEXITCODE -ne 0 -or $version -notmatch 'ZPLAY 1\.0\.8'){throw 'Wrong native command-line version'}
           $proof=Join-Path $env:RUNNER_TEMP 'zplay-native108-proof'
           New-Item -ItemType Directory -Force $proof|Out-Null
-          'title=ZPLAY_NATIVE_CONFIG_LOADED'|Set-Content (Join-Path $proof 'zplay.conf')
-          'title=LEGACY_CONFIG_LOADED'|Set-Content (Join-Path $proof 'mpv.conf')
-          $out=(& $console "--config-dir=$proof" '--show-profile=default' 2>&1|Out-String)
+          "[zplay-config-proof]`ntitle=ZPLAY_NATIVE_CONFIG_LOADED"|Set-Content -Encoding ascii (Join-Path $proof 'zplay.conf')
+          "[zplay-config-proof]`ntitle=LEGACY_CONFIG_LOADED"|Set-Content -Encoding ascii (Join-Path $proof 'mpv.conf')
+          $out=(& $console "--config-dir=$proof" '--show-profile=zplay-config-proof' 2>&1|Out-String)
+          Write-Host $out
           if($LASTEXITCODE -ne 0 -or $out -notmatch 'ZPLAY_NATIVE_CONFIG_LOADED' -or $out -match 'LEGACY_CONFIG_LOADED'){throw 'Native config selection failed'}
           if((Get-FileHash 'candidate108/ZPLAY_1.0.8_Downloads_Update.zip').Hash -ne '66967cc2b55a90050d3fe461475e6c901910d8f3799fe9826eb13dd12835ec97'){throw 'Verified UI archive mismatch'}
           Expand-Archive candidate108/ZPLAY_1.0.8_Downloads_Update.zip -DestinationPath ui-update

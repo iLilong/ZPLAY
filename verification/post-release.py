@@ -90,13 +90,23 @@ def player(n,**kw):
     options=['--config-dir='+str(CFG),'--idle=yes','--loop-file=no','--loop-playlist=no','--keep-open=no','--hwdec=no','--ao=null','--msg-level=all=warn','--script='+str(drive)]
     options+=['--msg-level=all=warn,post_release_driver=info,media_library=info']
     if n=='visual':
-        options+=['--load-scripts=yes','--force-window=yes','--vo=gpu-next','--gpu-api=d3d11','--gpu-context=d3d11','--d3d11-warp=yes','--geometry=1280x720','--fullscreen=no']
+        options+=['--load-scripts=no','--force-window=yes','--vo=gpu-next','--gpu-api=d3d11','--gpu-context=d3d11','--d3d11-warp=yes','--geometry=1280x720','--fullscreen=no']
+        for script in ('media_library','zplay_mode','zplay_panels','modernz','cinema_menu'):
+            options+=['--script='+str(CFG/'scripts'/(script+'.lua'))]
+        options+=['--msg-level=all=warn,post_release_driver=info,zplay_mode=debug,zplay_panels=debug,media_library=info,vo=info']
     else:
         options+=['--load-scripts=no','--force-window=no','--vo=null']
         for script in ({'http':['online_video'],'public-http':['online_video'],'youtube':['online_video'],'download':['online_video','zplay_services'],'storage':['zplay_storage']}.get(n,[])):
             options+=['--script='+str(CFG/'scripts'/(script+'.lua'))]
     options+=['--script-opts=ytdl_hook-ytdl_path='+str(APP/'yt-dlp.exe')]
+    if n=='youtube':options+=['--msg-level=all=warn,post_release_driver=info,ytdl_hook=debug']
     p=run([APP/'ZPLAY.com',*options],timeout=95,env=env,check=False)
+    if n in ('visual','youtube'):
+        # Only synthetic and unauthenticated public test media; exclude header/cookie lines.
+        diagnostic='\n'.join(line for line in (p.stdout+'\n'+p.stderr).splitlines() if not any(secret in line.lower() for secret in ('authorization:', 'cookie:', 'http-header-fields','--cookies','access_token','signature=')))
+        (OUT/(n+'-diagnostic.txt')).write_text(diagnostic,encoding='utf-8')
+        for line in diagnostic.splitlines():
+            if any(term in line.lower() for term in ('error','failed','not found','warn','sign in','bot','invalid','no video','pc mode','tv mode','view-mode')): print(line[:400],flush=True)
     marker=[line.strip() for line in (p.stdout+'\n'+p.stderr).splitlines() if 'PASS: '+n+' - ' in line or 'FAIL: '+n+' - ' in line]
     if p.returncode!=0:
         # Never upload unfiltered logs: storage uses ephemeral Basic-auth headers.

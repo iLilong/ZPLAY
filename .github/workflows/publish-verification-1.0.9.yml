@@ -1,0 +1,49 @@
+name: Publish ZPLAY 1.0.9 verification report
+on:
+  push:
+    branches: [release/zplay-1.0.9]
+    paths: ['.github/workflows/publish-verification-1.0.9.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  update-release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check successful verification run
+        shell: bash
+        run: |
+          gh api "repos/$GH_REPO/actions/runs/49833622780" | jq -e '.conclusion == "success" and .status == "completed" and .head_sha == "fa356e7b4cf4a5c469441098b1283596ff33d04a"' >/dev/null
+      - name: Publish verified compatibility and actual Windows screenshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view v1.0.9 --json body --jq .body > notes.md
+          if ! grep -qF '<!-- zplay-verification-1.0.9 -->' notes.md; then
+            cat >> notes.md <<'NOTES'
+
+          <!-- zplay-verification-1.0.9 -->
+          ## Tested compatibility and verification
+
+          [Full verification report and native screenshots](https://github.com/iLilong/ZPLAY/blob/main/docs/verification-1.0.9.md) · [Successful Windows integration test](https://github.com/iLilong/ZPLAY/actions/runs/49833622780)
+
+          **Passed:** installer lifecycle and migration; installer and native executable SHA-256; GPL/source and bundled license inventory; native local playback; HTTP and public HTTPS video playback; actual authorized download queue and FFprobe validation; authenticated WebDAV browsing and streaming; native PC/TV mode and Video/Audio panel rendering on a virtual Windows D3D11 WARP display.
+
+          **Not verified:** physical PC/TV display and hardware GPU/HDMI performance; individual cloud-provider sign-ins; other real sites and source-specific playback. The public YouTube sample specifically returned a resolver error during verification. Provider availability, authorization and DRM restrictions apply. The license inventory check does not constitute a legal compliance opinion. Custom scripts may require manual migration.
+
+          ### Actual native Windows captures
+
+          These two screenshots come from the shipped native player, not the source-rendered preview harness. The synthetic playback pattern is intentional, and the 1024×576 test viewport scrolls the settings panels.
+
+          | Video | Audio |
+          | --- | --- |
+          | ![Native Windows Video settings](https://raw.githubusercontent.com/iLilong/ZPLAY/main/docs/verification/video-panel.png) | ![Native Windows Audio settings](https://raw.githubusercontent.com/iLilong/ZPLAY/main/docs/verification/audio-panel.png) |
+
+          The full PC and fullscreen TV captures are in the [Actions verification evidence archive](https://github.com/iLilong/ZPLAY/actions/runs/49833622780).
+          NOTES
+            gh release edit v1.0.9 --notes-file notes.md
+          fi

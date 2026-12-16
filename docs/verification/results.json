@@ -1,0 +1,46 @@
+{
+  "Release and native file integrity": {
+    "status": "PASS",
+    "detail": "public installer SHA-256 and original native binary SHA-256 match expected receipts"
+  },
+  "License and source inventory": {
+    "status": "PASS",
+    "detail": "GPL notice, pinned upstream revision, source patch and listed third-party license files present; not a legal compliance opinion"
+  },
+  "Native local video playback": {
+    "status": "PASS",
+    "detail": "local - video decoded and playback clock advanced"
+  },
+  "Local HTTP via Online Video": {
+    "status": "PASS",
+    "detail": "http - video decoded and playback clock advanced"
+  },
+  "Authorized download via native queue": {
+    "status": "PASS",
+    "detail": "download - real download queue reached Complete; downloaded MKV contains video confirmed by bundled FFprobe"
+  },
+  "Authenticated WebDAV browse and playback": {
+    "status": "PASS",
+    "detail": "storage - video decoded and playback clock advanced; authenticated WebDAV listing and native read-only stream, no external provider account"
+  },
+  "Windows PC/TV interface rendering": {
+    "status": "PASS",
+    "detail": "visual - native Windows window screenshot commands for PC, Video, Audio and TV; four non-uniform distinct PNGs captured (virtual Windows D3D11 WARP, not physical display)"
+  },
+  "Public HTTPS media playback (MDN CC0 sample)": {
+    "status": "PASS",
+    "detail": "public-http - video decoded and playback clock advanced"
+  },
+  "Public YouTube playback (Big Buck Bunny)": {
+    "status": "UNVERIFIED",
+    "detail": "[post_release_driver] FAIL: youtube - native playback reported an error"
+  },
+  "Physical PC / TV output": {
+    "status": "UNVERIFIED",
+    "detail": "Hosted Windows runner cannot verify physical display, GPU driver, HDMI or colour calibration"
+  },
+  "Individual cloud-provider sign-ins": {
+    "status": "UNVERIFIED",
+    "detail": "No personal accounts or credentials used; authenticated WebDAV is a controlled integration test"
+  }
+}

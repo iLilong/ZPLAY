@@ -1,0 +1,73 @@
+name: Publish verified ZPLAY 1.0.9
+on:
+  push:
+    branches: [release/zplay-1.0.9]
+    paths: ['.github/workflows/publish-1.0.9.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: zplay-release-1.0.9
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_RUN: '49817138676'
+      BUILD_SHA: '7a54ffec496cf73667ae9ccb7e21741d1d20d390'
+      ARTIFACT_ID: '17011087648'
+      ARTIFACT_NAME: 'ZPLAY-1.0.9-Setup-x64'
+      TAG: 'v1.0.9'
+    steps:
+      - name: Verify successful original build and artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" | jq -e --arg sha "$BUILD_SHA" '.head_sha == $sha and .head_branch == "release/zplay-1.0.9" and .status == "completed" and .conclusion == "success"' >/dev/null
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN/artifacts" | jq -e --argjson id "$ARTIFACT_ID" --arg name "$ARTIFACT_NAME" '.artifacts | any(.id == $id and .name == $name and .expired == false)' >/dev/null
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "::error::Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh run download "$BUILD_RUN" --repo "$GH_REPO" --name "$ARTIFACT_NAME" --dir verified
+          cd verified
+          test -s ZPLAY_1.0.9_Setup_x64.exe
+          test -s ZPLAY_1.0.9_Setup_x64.sha256
+          tr -d '\r' < ZPLAY_1.0.9_Setup_x64.sha256 | sha256sum -c -
+      - name: Create draft release and attach verified assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          ## ZPLAY 1.0.9 — Windows x64
+
+          Native standalone media player, with a new cumulative interface and picture/audio controls.
+
+          ### Highlights
+          - Vivid, Standard, Cinema and Professional picture presets with adaptive SDR grain reduction, sharpness, clarity and vibrance.
+          - Standard, Cinema, Music and Dialogue audio modes, 10-band equalizer, live horizontal volume and grouped settings.
+          - Simplified Main Menu, inline speed slider with concise labels, streamlined Video and Audio panels and keyboard navigation.
+          - Integrated Media Hub, online video, download queue, connected storage and media properties.
+          - Lightweight Montserrat UI and pure-white subtitles.
+
+          ### Installation
+          Download **ZPLAY_1.0.9_Setup_x64.exe**, close ZPLAY if running, and run the installer. The companion SHA-256 file can be used to verify the download. No separate mpv installation required.
+
+          The native Windows build, packaging and installer lifecycle checks passed in [Actions run 49817138676](https://github.com/iLilong/ZPLAY/actions/runs/49817138676). This release attaches the exact verified installer from that run; actual GPU performance and service compatibility vary by device and provider.
+
+          See the [project README and visual showcase](https://github.com/iLilong/ZPLAY#readme) for details.
+          NOTES
+          gh release create "$TAG" --repo "$GH_REPO" --target "$BUILD_SHA" --draft --title "ZPLAY 1.0.9 — Windows x64" --notes-file notes.md verified/ZPLAY_1.0.9_Setup_x64.exe verified/ZPLAY_1.0.9_Setup_x64.sha256
+      - name: Verify uploaded assets and publish as latest
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe_size=$(stat -c%s verified/ZPLAY_1.0.9_Setup_x64.exe)
+          hash_size=$(stat -c%s verified/ZPLAY_1.0.9_Setup_x64.sha256)
+          gh release view "$TAG" --repo "$GH_REPO" --json isDraft,assets | jq -e --argjson exe "$exe_size" --argjson hash "$hash_size" '.isDraft == true and (.assets | length == 2) and (.assets | any(.name == "ZPLAY_1.0.9_Setup_x64.exe" and .size == $exe and .state == "uploaded")) and (.assets | any(.name == "ZPLAY_1.0.9_Setup_x64.sha256" and .size == $hash and .state == "uploaded"))' >/dev/null
+          gh release edit "$TAG" --repo "$GH_REPO" --draft=false --latest
+          gh api "repos/$GH_REPO/releases/latest" | jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false and .prerelease == false' >/dev/null

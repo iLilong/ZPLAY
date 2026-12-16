@@ -4,7 +4,7 @@
 
 Windows x64 · Native ZPLAY 1.0.9 · Powered by a pinned GPL mpv engine
 
-[Get the verified 1.0.9 installer](https://github.com/iLilong/ZPLAY/actions/runs/49817138676) · [Browse the 1.0.9 source](https://github.com/iLilong/ZPLAY/tree/release/zplay-1.0.9) · [Report an issue](https://github.com/iLilong/ZPLAY/issues)
+[Download ZPLAY 1.0.9 for Windows x64](https://github.com/iLilong/ZPLAY/releases/latest) · [Browse the 1.0.9 source](https://github.com/iLilong/ZPLAY/tree/release/zplay-1.0.9) · [Report an issue](https://github.com/iLilong/ZPLAY/issues)
 
 ![ZPLAY Media Hub with local media, resume progress, and quick actions](docs/images/home.png)
 
@@ -77,13 +77,13 @@ Connect supported storage through the included rclone backend. Online and storag
 
 ## Install ZPLAY 1.0.9
 
-1. Open the [successful Windows x64 build](https://github.com/iLilong/ZPLAY/actions/runs/49817138676).
-2. Download **ZPLAY-1.0.9-Setup-x64** from the Artifacts section (GitHub sign-in and repository access required).
-3. Extract the archive, close any running ZPLAY instance and run **ZPLAY_1.0.9_Setup_x64.exe**.
+1. Download [ZPLAY_1.0.9_Setup_x64.exe](https://github.com/iLilong/ZPLAY/releases/download/v1.0.9/ZPLAY_1.0.9_Setup_x64.exe) from the [official latest release](https://github.com/iLilong/ZPLAY/releases/tag/v1.0.9).
+2. Optionally verify the file using the [SHA-256 checksum](https://github.com/iLilong/ZPLAY/releases/download/v1.0.9/ZPLAY_1.0.9_Setup_x64.sha256).
+3. Close any running ZPLAY instance and run the installer.
 
 No separate mpv installation is required. The build bundles the native player and supporting command-line components. The installer preserves existing settings and history; manually changed files may require migration review.
 
-The 1.0.9 Windows build and installer workflow passed on 16 December 2026. Artifacts are temporary (installer expiration: 15 January 2027); this is a verified Actions build, not a permanent GitHub Releases asset. The recommended native 1.0.9 build is on [release/zplay-1.0.9](https://github.com/iLilong/ZPLAY/tree/release/zplay-1.0.9). The main branch retains the older native engine baseline with the cumulative UI layer.
+The native Windows x64 build and installer workflow passed on 16 December 2026 ([verified build](https://github.com/iLilong/ZPLAY/actions/runs/49817138676)). The public GitHub release contains the exact checksum-verified installer from that run. The recommended native 1.0.9 source is tagged [v1.0.9](https://github.com/iLilong/ZPLAY/releases/tag/v1.0.9); the main branch retains the older native engine baseline with the cumulative UI layer.
 
 ## Under the hood
 

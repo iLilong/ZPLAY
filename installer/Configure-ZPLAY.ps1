@@ -99,7 +99,7 @@ function Apply-CandidateUpdates {
  if($manifest.release -ne '1.0.9'){throw 'Invalid candidate manifest'}
  $plan=@()
  foreach($e in $manifest.files){
-  if($e.path -notmatch '^(scripts/[A-Za-z0-9_.-]+\.lua|script-opts/[A-Za-z0-9_.-]+\.(lua|ps1)|input\.conf|menu\.conf)$'){throw 'Invalid update path'}
+  if($e.path -notmatch '^(scripts/[A-Za-z0-9_.-]+\.lua|script-opts/[A-Za-z0-9_.-]+\.(lua|ps1)|shaders/[A-Za-z0-9_.-]+\.glsl|input\.conf|menu\.conf)$'){throw 'Invalid update path'}
   $rel=$e.path.Replace('/','\');$target=Join-Path $cfg $rel;$src=Join-Path $defaults $rel
   if((Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash -ne $e.sha256){throw "Candidate checksum mismatch: $rel"}
   Safe-Directory ([IO.Path]::GetDirectoryName($target))
@@ -184,3 +184,4 @@ try {
   Write-Log 'Native startup, SHA256 and non-overwriting configuration setup passed.'
   exit 0
 }catch{Write-Log ("ERROR: "+$_.Exception.Message);exit 1}
+

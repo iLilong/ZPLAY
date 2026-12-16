@@ -1,0 +1,233 @@
+{
+  "ui_release": "1.0.9",
+  "native_engine": "1.0.2",
+  "files": [
+    {
+      "path": "input.conf",
+      "baseline_sha256": "2c7833f14dbb37038ac76d1bdd9c100decc7a17e37f4faa1c185086c73fd12ec",
+      "sha256": "27431f169efadc9c3a8aa8cc1704587f2109d6042f2afc2fe8bb5abb133c6f8b",
+      "known_normalized_sha256": [
+        "27431f169efadc9c3a8aa8cc1704587f2109d6042f2afc2fe8bb5abb133c6f8b",
+        "2c7833f14dbb37038ac76d1bdd9c100decc7a17e37f4faa1c185086c73fd12ec"
+      ]
+    },
+    {
+      "path": "menu.conf",
+      "baseline_sha256": "ff07c0d126832b0f0b98891a04bf9645b571d652305d29f45b84ffe71b8e4a40",
+      "sha256": "e4ac187a4bbae81d940060596064718fa2e5fbb947335ea573364e3927677302",
+      "known_normalized_sha256": [
+        "e4ac187a4bbae81d940060596064718fa2e5fbb947335ea573364e3927677302",
+        "ff07c0d126832b0f0b98891a04bf9645b571d652305d29f45b84ffe71b8e4a40"
+      ]
+    },
+    {
+      "path": "script-opts/gallery_thumbnail.ps1",
+      "baseline_sha256": "412ce4de74ead5caf967f0b33fe663e448cf64d37e099b5ab034c42ee9aa2e2c",
+      "sha256": "905b1a3f9a95f1994ee66a5c946ecf9b4aabcdf5c97f4b10b4f2cfd5c77b1064",
+      "known_normalized_sha256": [
+        "2969fe774997a3ccbf616000f85692a835e29ef475d92505e908f5e144c28289",
+        "905b1a3f9a95f1994ee66a5c946ecf9b4aabcdf5c97f4b10b4f2cfd5c77b1064",
+        "b6679b74d57106d77431d22690ca6058083f2c13e189bd9e55821acee3c1eb34"
+      ]
+    },
+    {
+      "path": "script-opts/media_file_dialog.ps1",
+      "baseline_sha256": "4a45f1756c3a976573d45e2385f13c2ca671e4fe3ac2622f96863a25a21235bf",
+      "sha256": "e04c9d34debc0722a1ccd80069e7ff8b85985d45aa9e63d7f7c5ec9ba0a1b53e",
+      "known_normalized_sha256": [
+        "57c161e0b62191b19c6bcb100d8d49734f2c842f6da8fbce98a282c4d7853b94",
+        "e04c9d34debc0722a1ccd80069e7ff8b85985d45aa9e63d7f7c5ec9ba0a1b53e"
+      ]
+    },
+    {
+      "path": "script-opts/mpv_ui_typography.lua",
+      "baseline_sha256": "1dcf4462957e94f4cf91a3dc1565160c21c2f417b61c31c1f7e869884946b095",
+      "sha256": "09b716d01ceff1b23b2daf0fae26d646ab3f7b00e1a2ebc3cf68fcae3ee2c57d",
+      "known_normalized_sha256": [
+        "1dcf4462957e94f4cf91a3dc1565160c21c2f417b61c31c1f7e869884946b095",
+        "e5e22b41aca93b60e331953a879b8501f0bd34055fc41f935f5bed75211feab4"
+      ]
+    },
+    {
+      "path": "script-opts/mpv_ui_typography.zplay-original.lua",
+      "baseline_sha256": null,
+      "sha256": "e5e22b41aca93b60e331953a879b8501f0bd34055fc41f935f5bed75211feab4",
+      "known_normalized_sha256": [
+        "e5e22b41aca93b60e331953a879b8501f0bd34055fc41f935f5bed75211feab4"
+      ]
+    },
+    {
+      "path": "scripts/audio_equalizer.lua",
+      "baseline_sha256": "ced451815540867829d1559fba1504abeea1a408e488348308a614eb4a1ef7ab",
+      "sha256": "eeeb145d76aca82624e09c945a353ee2c057a49c3cb63fd95c7f2d8d69cfb855",
+      "known_normalized_sha256": [
+        "ced451815540867829d1559fba1504abeea1a408e488348308a614eb4a1ef7ab",
+        "eeeb145d76aca82624e09c945a353ee2c057a49c3cb63fd95c7f2d8d69cfb855"
+      ]
+    },
+    {
+      "path": "scripts/cinema_controls.lua",
+      "baseline_sha256": "598f535bde0d4e2d416fc3be08fe1d2b49dfade021cd4334db05fc4d4cf37e2d",
+      "sha256": "9054712a9d947d04688e5992d345c87771cf5b3fae94b06c6609deeb4eeb7f0b",
+      "known_normalized_sha256": [
+        "598f535bde0d4e2d416fc3be08fe1d2b49dfade021cd4334db05fc4d4cf37e2d",
+        "9054712a9d947d04688e5992d345c87771cf5b3fae94b06c6609deeb4eeb7f0b"
+      ]
+    },
+    {
+      "path": "scripts/cinema_menu.lua",
+      "baseline_sha256": "b74a49f092fe3b9ad9fa9a7be6161bfe9bcc15ed826aaa9714ce1694a640bebf",
+      "sha256": "3039a2323f8f44692786cd2b32699eeaef7beb781993baf6c09af6fdd1a2bbbe",
+      "known_normalized_sha256": [
+        "50d13390f96d1443010b5274839d4f689f24ccec2d97c18266b23f8d266dadf5",
+        "752b5a6ce521ca177954021ace9d67612dad54f6e17305b5bdba3f2342d0def1",
+        "b74a49f092fe3b9ad9fa9a7be6161bfe9bcc15ed826aaa9714ce1694a640bebf",
+        "e85d895ae0b3c58abb9f767d7afc0e949e04af28abb3da3829e224aed7cc6981"
+      ]
+    },
+    {
+      "path": "scripts/media_library.lua",
+      "baseline_sha256": "3a1bce8149f873e747a87586bab64547784f9ad7e741f9fc7c66b1a24635b6bc",
+      "sha256": "601e9ea4f74b2d419dbb619f38f9782b830378cbd4d1c368499a9fa523a4fecd",
+      "known_normalized_sha256": [
+        "0ae3828784b7ef4fe6361587f5bdb03c71a88a54a9bea138f2ef39fa0be11193",
+        "0c93868bb319dd0453a5af6ae1d671758d73381e1f6a2ced8096e01389305ca5",
+        "3a1bce8149f873e747a87586bab64547784f9ad7e741f9fc7c66b1a24635b6bc",
+        "601e9ea4f74b2d419dbb619f38f9782b830378cbd4d1c368499a9fa523a4fecd",
+        "7c8929a8ce954ac6ffe5cbbb118e1e74b6d1f4e5bb5958b73a472c468dbaf0be",
+        "99574809efab450bfdf5fbb995bba8403c6edceff830a7f14d025e09b718a7f4",
+        "9be50936a647b63a960a185c41a43ff3393451b6438b4c32d97a9a00a8400d00",
+        "d015e94ce3dabd00bb8530aa69bd15754b8a822881ac8ee7ec7027773a519f95",
+        "f13621b43285314aeb5f5ba94bf5fc530850e730558f846e439cb700b3a7e342"
+      ]
+    },
+    {
+      "path": "scripts/media_picker.lua",
+      "baseline_sha256": "4cf2a34bb29369233af36514e7a1e1f2d6e21be329fba3674d444a23844832e4",
+      "sha256": "599272b643e3d9e8f97555bcfad7e939f89819f1a3ab55bb997dfbb9beb3424f",
+      "known_normalized_sha256": [
+        "4cf2a34bb29369233af36514e7a1e1f2d6e21be329fba3674d444a23844832e4",
+        "599272b643e3d9e8f97555bcfad7e939f89819f1a3ab55bb997dfbb9beb3424f"
+      ]
+    },
+    {
+      "path": "scripts/modernz.lua",
+      "baseline_sha256": "81da465df7791f9abc2690d0e81b3f7643b6d96088d828f28fd2b5a1eeebc1a8",
+      "sha256": "31f75805f27a596d81337ff77c0f949dad5e4a92d0c34136ce67e426f87d446b",
+      "known_normalized_sha256": [
+        "65b19e6b94252bbed4370f83f31607aa368029e6694273ea377bb9c07bc808c5",
+        "81da465df7791f9abc2690d0e81b3f7643b6d96088d828f28fd2b5a1eeebc1a8",
+        "a8a757120ce29778c19b37130b4773989d899351a0284bd0c7106e44b07eecbb"
+      ]
+    },
+    {
+      "path": "scripts/online_video.lua",
+      "baseline_sha256": "273555e4370731f7eedc9c3aed1f1305a05efd30021a0906ce19cc48e62037c8",
+      "sha256": "892921ce8beb68dc276c35c170980f9e3d0dfbcb9db1e89cf3e4d4e4da1e6c7d",
+      "known_normalized_sha256": [
+        "088b4d40eae507e6e84819168620c46d6acb24e67b32cf08f68c4a1237417381",
+        "273555e4370731f7eedc9c3aed1f1305a05efd30021a0906ce19cc48e62037c8",
+        "892921ce8beb68dc276c35c170980f9e3d0dfbcb9db1e89cf3e4d4e4da1e6c7d",
+        "9edf63f7b05889f53ae01b58d5effc1ef88a2178c43834d5b56812a728a91020"
+      ]
+    },
+    {
+      "path": "scripts/picture-sliders.lua",
+      "baseline_sha256": "e88e5864026f7be416a472cd345b57e78195ed4e0f7650a938f8216f224325ab",
+      "sha256": "58cc92b444ba6b3541f77327a3209710c563f133914e1a55afe0e1083fbca3ea",
+      "known_normalized_sha256": [
+        "58cc92b444ba6b3541f77327a3209710c563f133914e1a55afe0e1083fbca3ea",
+        "e88e5864026f7be416a472cd345b57e78195ed4e0f7650a938f8216f224325ab"
+      ]
+    },
+    {
+      "path": "scripts/playback_speed.lua",
+      "baseline_sha256": "b31ba7fa54a3d4ed2ac7f4dedf28926fcb93272c01cf786893a542eb7c6d48d6",
+      "sha256": "0adc42b33935b9d8e3a0ab4cd564788185d37c0bcc5106ae2a9d27ebf617113e",
+      "known_normalized_sha256": [
+        "0adc42b33935b9d8e3a0ab4cd564788185d37c0bcc5106ae2a9d27ebf617113e",
+        "b31ba7fa54a3d4ed2ac7f4dedf28926fcb93272c01cf786893a542eb7c6d48d6"
+      ]
+    },
+    {
+      "path": "scripts/zplay_mode.lua",
+      "baseline_sha256": null,
+      "sha256": "37d775f3af65e2699496eb45f82333e6e6ee12e863799ab71f7cc118331ee114",
+      "known_normalized_sha256": [
+        "37d775f3af65e2699496eb45f82333e6e6ee12e863799ab71f7cc118331ee114"
+      ]
+    },
+    {
+      "path": "scripts/zplay_panels.lua",
+      "baseline_sha256": null,
+      "sha256": "4125278da5c9da28d52fd9ae0e2b4e6db213e8c894e5d4dab432d9d9f1107b25",
+      "known_normalized_sha256": [
+        "9127c4e5f3500d226eafb814fafc270280abd05a87584a97d5d2184ca9c82a93",
+        "b78686f2a75edabac28fedcb6f91d2cf80aabd80727dc3e6b80e32e33dc0b84b"
+      ]
+    },
+    {
+      "path": "scripts/zplay_services.lua",
+      "baseline_sha256": null,
+      "sha256": "c7e9d7def09c34e20be2632addeccf690084f501151b6afacf87144883f2fc29",
+      "known_normalized_sha256": [
+        "0f666210777dee42b886f4641e4e45280bb2038c18d19c6211956ce1db3d507e",
+        "2b224daff365ae5d66af0947f4c83de481d1877f0cbb073785a17cced8cd790a",
+        "c7e9d7def09c34e20be2632addeccf690084f501151b6afacf87144883f2fc29"
+      ]
+    },
+    {
+      "path": "scripts/zplay_storage.lua",
+      "baseline_sha256": null,
+      "sha256": "44efce772bdcfe0c7e81dc80a8525fb1bf032ff2fefe0afdeef7952d08a4c208",
+      "known_normalized_sha256": [
+        "44efce772bdcfe0c7e81dc80a8525fb1bf032ff2fefe0afdeef7952d08a4c208",
+        "bde735ce0133f584155ae42edd056c6915e65327143c4156e9f004b3978cd304"
+      ]
+    },
+    {
+      "path": "shaders/ZPLAYAdaptive-Cinema.glsl",
+      "baseline_sha256": null,
+      "sha256": "8f56e0e8829931975c614553710733003e9385de45f96d6436b803649c22b975",
+      "known_normalized_sha256": []
+    },
+    {
+      "path": "shaders/ZPLAYAdaptive-Professional.glsl",
+      "baseline_sha256": null,
+      "sha256": "62d379f5e5de2c9aea75ae7902979ec6a99893c74a17f0fa2883012cf7c4d7bf",
+      "known_normalized_sha256": []
+    },
+    {
+      "path": "shaders/ZPLAYAdaptive-Standard.glsl",
+      "baseline_sha256": null,
+      "sha256": "5f7e488bda457394e8e06d259b9f02606d52b2d59836579dbae7d4ac696db5bd",
+      "known_normalized_sha256": []
+    },
+    {
+      "path": "shaders/ZPLAYAdaptive-Vivid.glsl",
+      "baseline_sha256": null,
+      "sha256": "e314b7e37c060777b8fff6fb0617365f4605e2aea034b301e3be7bb25803f8f1",
+      "known_normalized_sha256": []
+    },
+    {
+      "path": "shaders/ZPLAYGrainFinish.glsl",
+      "baseline_sha256": null,
+      "sha256": "a7e1c16b4fed9ffb8a4a5ee3877b987c6017eb49f00750f156c19fb7153c9e65",
+      "known_normalized_sha256": []
+    },
+    {
+      "path": "shaders/ZPLAYGrainReduction.glsl",
+      "baseline_sha256": null,
+      "sha256": "8fa31f2a9b3ee87118ccab40a18192ec2c4f0026a2ea301e80f6e930c7d815bf",
+      "known_normalized_sha256": []
+    },
+    {
+      "path": "zplay.conf",
+      "baseline_sha256": "429e67b64c75a4a069967d38bcd68167667192e82845a053dcc181648a8d740c",
+      "sha256": "91e3a5eab40bb166012363a12aff9b875b7ce386d3e9139df3c681a30527e060",
+      "known_normalized_sha256": [
+        "429e67b64c75a4a069967d38bcd68167667192e82845a053dcc181648a8d740c"
+      ]
+    }
+  ]
+}

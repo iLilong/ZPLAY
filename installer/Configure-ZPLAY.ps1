@@ -61,6 +61,8 @@ function Apply-KnownUpdates {
     if($parent.Attributes -band [IO.FileAttributes]::ReparsePoint){continue}
     $original=[IO.File]::ReadAllText($target)
     $updated=$original
+    $shipped=Join-Path $defaults $rel
+    if((Test-Path -LiteralPath $shipped -PathType Leaf) -and ((Get-FileHash -LiteralPath $shipped).Hash -eq (Get-FileHash -LiteralPath $target).Hash)){continue}
     foreach($rule in @($rules | Where-Object {$_.path -eq $rel})){
       $from=$rule.from; $to=$rule.to
       if(-not $updated.Contains($from) -and $updated.Contains($from.Replace("`n","`r`n"))){$from=$from.Replace("`n","`r`n");$to=$to.Replace("`n","`r`n")}
@@ -80,6 +82,51 @@ function Apply-KnownUpdates {
     }
   }
 }
+
+function Apply-CumulativeUI {
+  $manifestPath=Join-Path $InstallDir 'tools\cumulative-ui-manifest.json'
+  if(-not(Test-Path -LiteralPath $manifestPath -PathType Leaf)){return}
+  $manifest=Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+  $plan=@()
+  foreach($entry in $manifest.files){
+    $rel=[string]$entry.path
+    if($rel -eq 'zplay.conf'){continue}
+    if($rel -notmatch '^(scripts/[A-Za-z0-9_.-]+\.lua|script-opts/[A-Za-z0-9_.-]+\.(lua|ps1)|shaders/[A-Za-z0-9_.-]+\.glsl|input\.conf|menu\.conf)$'){throw "Unexpected UI manifest path: $rel"}
+    $target=Join-Path $cfg $rel
+    $source=Join-Path $defaults $rel
+    if(!(Test-Path -LiteralPath $target -PathType Leaf)){Write-Log "UI update skipped: missing $rel";return}
+    if(!(Test-Path -LiteralPath $source -PathType Leaf) -or (Get-FileHash -LiteralPath $source).Hash -ine $entry.sha256){throw "Bad shipped UI checksum: $rel"}
+    $item=Get-Item -LiteralPath $target -Force
+    if($item.Attributes -band [IO.FileAttributes]::ReparsePoint){Write-Log "UI update skipped: linked $rel";return}
+    $parent=Get-Item -LiteralPath $item.DirectoryName -Force
+    if($parent.Attributes -band [IO.FileAttributes]::ReparsePoint){Write-Log "UI update skipped: linked parent $rel";return}
+    $hash=(Get-FileHash -LiteralPath $target).Hash
+    if($hash -ieq $entry.sha256){continue}
+    $normalized=[IO.File]::ReadAllText($target).Replace("`r`n","`n")
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try{$normalHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($normalized)))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}
+    if($entry.known_normalized_sha256 -notcontains $normalHash){Write-Log "UI update skipped: customized or unknown $rel; existing files retained.";return}
+    $plan+=@{source=$source;target=$target;hash=$hash;relative=$rel}
+  }
+  $done=@()
+  try{
+    foreach($entry in $plan){
+      if((Get-FileHash -LiteralPath $entry.target).Hash -ine $entry.hash){throw "Concurrent UI modification: $($entry.relative)"}
+      $backup=$entry.target+'.pre-ui-1.0.9-'+[Guid]::NewGuid().ToString('N')+'.bak'
+      $tmp=$entry.target+'.ui-tmp-'+[Guid]::NewGuid().ToString('N')
+      try{
+        [IO.File]::Copy($entry.source,$tmp,$false)
+        [IO.File]::Replace($tmp,$entry.target,$backup)
+        $done+=@{target=$entry.target;backup=$backup}
+      }finally{if(Test-Path -LiteralPath $tmp){Remove-Item -LiteralPath $tmp -Force}}
+      Write-Log "Updated known UI file $($entry.relative); backup $backup"
+    }
+  }catch{
+    foreach($entry in $done){[IO.File]::Copy($entry.backup,$entry.target,$true)}
+    throw
+  }
+}
+
 try {
   Write-Log 'Starting ZPLAY setup. Custom settings preserved; recognised defaults may be upgraded.'
   $exe=Join-Path $InstallDir 'ZPLAY.exe'
@@ -119,6 +166,7 @@ try {
     }
   }
   Apply-KnownUpdates
+  Apply-CumulativeUI
   # Change only the newly installed/imported thumbnail configuration.
   if(-not $thumbExisting){
     $text=[IO.File]::ReadAllText($thumb)
@@ -128,3 +176,4 @@ try {
   Write-Log 'Native startup, SHA256 and non-overwriting configuration setup passed.'
   exit 0
 }catch{Write-Log ("ERROR: "+$_.Exception.Message);exit 1}
+

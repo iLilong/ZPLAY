@@ -31,3 +31,17 @@ loaded, verifies the package, and then builds/tests the graphical setup as a
 standard Windows user. After all checks pass, download artifact
 **ZPLAY-1.0.2-Setup-x64**, extract, and run **ZPLAY_Setup.exe** normally.
 No Docker or MPV installation required on your computer.
+
+
+## Cumulative UI/configuration 1.0.9 (16 December 2026)
+
+The native engine remains 1.0.2. The source layer in `cumulative-ui/`
+consolidates the later media hub/download/storage and picture/audio/menu
+updates. Its manifest checks the exact prior runtime and every replacement
+file. The native Lua test step now also tests the cumulative Hub, Playback
+slider, main menu and Video/Audio panels with a mocked player API.
+
+See [cumulative UI notes](cumulative-ui/README.md) for details, verification
+limits and installer migration behaviour. The native build artifact name
+is intentionally unchanged; verify the workflow run and installed
+`ZPLAY-UI-VERSION.txt`.

@@ -27,6 +27,9 @@ with zipfile.ZipFile(baseline) as z:
 for item in (root/"release-overlay/config").rglob("*"):
     if item.is_file():
         expected[str(item.relative_to(root/"release-overlay")).replace("\\","/")]=item.read_bytes()
+sys.path.insert(0, str(root / "cumulative-ui"))
+from apply import expected_files
+expected=expected_files(expected)
 actual={p.relative_to(release).as_posix():p.read_bytes()
         for p in (release/"config").rglob("*") if p.is_file()}
 assert actual.keys()==expected.keys(), (actual.keys()-expected.keys(),expected.keys()-actual.keys())
@@ -37,3 +40,7 @@ main=(release/"config/zplay.conf").read_text(encoding="utf-8").split("[Picture -
 for line in ["scale=spline36","cscale=bilinear","dscale=mitchell","interpolation=no","hwdec=auto-safe","glsl-shaders="]:
     assert line in main.splitlines(),line
 print(f"PASS: {len(actual)} config files; approved content retained except exact documented updates and the cumulative release overlay.")
+
+
+assert (release / "ZPLAY-UI-VERSION.txt").read_text().startswith("UI/configuration 1.0.9")
+print("PASS: cumulative UI 1.0.9 configuration manifest verified.")

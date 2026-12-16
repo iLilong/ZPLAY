@@ -90,7 +90,26 @@ local function run()
     press('cancel')
     print('PASS: online URL launcher, thin text, cap selection, same-entry reload, seek/pause, error retry and local-file isolation.')
 end
-local ok,err=xpcall(run,debug.traceback)
+local function read_source(path)
+    local f=assert(io.open(path,'rb'));local s=f:read('*a');f:close();return s
+end
+local function run_cumulative()
+    -- Run all mocks separately; restore global dofile after each mocked panel.
+    local original_dofile=dofile
+    local compile=loadstring or load
+    assert(compile(read_source('tests/cumulative/hub.lua'),'cumulative-hub'))()
+    for _,entry in ipairs({{'menu','cinema_menu.lua'},{'panel','zplay_panels.lua'}}) do
+        local prefix='tests/cumulative/'..entry[1]
+        local source=read_source(prefix..'-mock.lua')..'\n'..
+            read_source('cumulative-ui/config/scripts/'..entry[2])..'\n'..
+            read_source(prefix..'-assert.lua')
+        local ok,err=pcall(assert(compile(source,entry[1])))
+        dofile=original_dofile
+        assert(ok,err)
+        print('PASS cumulative '..entry[1]..' controls')
+    end
+end
+local ok,err=xpcall(function()run();run_cumulative()end,debug.traceback)
 if not ok then print(err) end
 if native_ok then native_mp.commandv('quit',ok and '0' or '1')
 elseif not ok then error(err) end

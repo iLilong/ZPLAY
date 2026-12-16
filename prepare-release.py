@@ -78,3 +78,10 @@ See ZPLAY-source.patch and build-output/LICENSE.GPL for licensing.
 # Historical receipts in the approved payload remain historical, not release proof.
 (release/"UPDATE_1.0.2.txt").write_text(
 "Online playback launcher, thin typography, selectable streaming quality, bundled streaming resolver. All prior approved features retained. See BUILD_VERIFICATION.txt for this build's verification.\n",encoding="utf-8")
+
+
+# Apply the verified cumulative UI/configuration layer after the native 1.0.2 baseline.
+sys.path.insert(0, str(root / "cumulative-ui"))
+from apply import apply as apply_cumulative_ui
+apply_cumulative_ui(release)
+(release / "START_HERE.txt").write_text((root / "cumulative-ui" / "README.md").read_text(encoding="utf-8"), encoding="utf-8")

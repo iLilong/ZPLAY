@@ -59,6 +59,8 @@ Source: "..\release\optional\Thumbfast\*"; DestDir: "{app}\tools\optional\Thumbf
 Source: "..\release\INSTALL_ZPLAY_THUMBFAST.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "Configure-ZPLAY.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "..\migration-rules.json"; DestDir: "{app}\tools"; Flags: ignoreversion
+Source: "..\release\cumulative-ui-manifest.json"; DestDir: "{app}\tools"; Flags: ignoreversion
+Source: "..\release\ZPLAY-UI-VERSION.txt"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{userprograms}\ZPLAY"; Filename: "{app}\ZPLAY.exe"; WorkingDir: "{app}"
 Name: "{userdesktop}\ZPLAY"; Filename: "{app}\ZPLAY.exe"; WorkingDir: "{app}"; Tasks: desktopicon

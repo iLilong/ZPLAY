@@ -93,7 +93,7 @@ The native Windows x64 build and installer workflow passed on 16 December 2026 (
 - yt-dlp, Deno, FFmpeg/FFprobe and rclone support the integrated services.
 - Upstream components retain their respective licenses. Consult the license notices in the distribution.
 
-Build and installer automation, source-level interaction tests and migration checks passed for the linked 1.0.9 build. Real Windows visuals, GPU denoising performance, hardware-specific behaviour and live provider compatibility still merit device-level testing.
+Build and installer automation, source-level interaction tests and migration checks passed for 1.0.9. The [post-release verification report](docs/verification-1.0.9.md) documents successful native Windows PC/TV rendering, real local and public HTTPS playback, authorized downloading and authenticated WebDAV. The public YouTube sample returned a resolver error; physical displays, individual cloud accounts and hardware-specific image/audio quality remain unverified.
 
 ---
 

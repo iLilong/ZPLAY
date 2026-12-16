@@ -47,3 +47,20 @@ jobs:
           NOTES
             gh release edit v1.0.9 --notes-file notes.md
           fi
+
+      - name: Update user-reported field-test status without changing test evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view v1.0.9 --json body --jq .body > notes.md
+          python - <<'PY'
+          from pathlib import Path
+          f=Path('notes.md')
+          s=f.read_text()
+          old="**Not verified:** physical PC/TV display and hardware GPU/HDMI performance; individual cloud-provider sign-ins; other real sites and source-specific playback. The public YouTube sample specifically returned a resolver error during verification. Provider availability, authorization and DRM restrictions apply. The license inventory check does not constitute a legal compliance opinion. Custom scripts may require manual migration."
+          new="**User-reported field tests (16 December 2026):** Physical TV and hardware GPU output passed. Individual cloud-provider sign-ins partially passed; the tested providers and hardware models have not yet been specified. These are owner-reported results, distinct from automated Windows testing.\n\n**Remaining verification:** Individual provider coverage, hardware GPU/HDMI performance measurements and display calibration, and other real-site playback. The public YouTube sample returned a resolver error during automated verification. Provider availability, authorization and DRM restrictions apply. The license inventory check is not a legal compliance opinion. Custom scripts may require manual migration."
+          if new not in s:
+              if old not in s: raise SystemExit("Expected release-note paragraph missing; refusing overwrite")
+              f.write_text(s.replace(old,new),encoding='utf-8')
+          PY
+          gh release edit v1.0.9 --notes-file notes.md

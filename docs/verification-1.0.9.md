@@ -21,11 +21,11 @@ The verification uses the **existing released installer and original native exec
 | Authenticated WebDAV browsing and streaming | PASS | Local password-protected WebDAV fixture rejected unauthenticated access, listed through rclone, and streamed through ZPLAY |
 | Public HTTPS playback | PASS | MDN CC0 public sample played with advancing video clock |
 | Windows PC / TV UI rendering | PASS | Actual native D3D11 WARP window screenshots; PC, TV, Video and Audio captured with distinct non-blank images |
-| YouTube public sample | TEST FAILED / COMPATIBILITY UNVERIFIED | Bundled resolver reported an unexpected error; no claim that live YouTube playback passed |
+| YouTube playback | USER-REPORTED PASS | The project owner confirms playback worked on their device on 16 December 2026. The earlier hosted Windows public-sample test returned a resolver error; its automated result is preserved. |
 | Physical TV and hardware GPU output | USER-REPORTED PASS | Project owner reports successful physical TV and hardware GPU output on 16 December 2026. Device/GPU model, HDMI details and measured performance were not supplied; independent hosted testing remains virtual. |
 | Individual cloud-provider sign-ins | PARTIAL — USER-REPORTED PASS | Project owner reports that some individual provider sign-ins passed. Provider names and test scope were not supplied; no universal-provider claim. Hosted testing used only a controlled authenticated WebDAV fixture. |
 
-**Field-test update:** The two user-reported statuses above are distinct from the [original automated test results](verification/results.json), which remain unchanged. Specific hardware models and cloud providers have not yet been identified.
+**Field-test update:** The three user-reported statuses above are distinct from the [original automated test results](verification/results.json), which remain unchanged. Specific hardware models and cloud providers have not yet been identified.
 
 ## Native Windows captures
 
